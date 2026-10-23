@@ -1,0 +1,18 @@
+name: Validate flight replay
+on:
+  push:
+  pull_request:
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript syntax
+        run: |
+          node --check assets/app.js
+          node --check assets/cvfr-points.js
+      - name: Check static distribution and privacy
+        run: node --test tests/static.test.mjs
