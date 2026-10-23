@@ -1,0 +1,84 @@
+/* Flight Replay Analyzer v1.0.0 */
+
+:root{color-scheme:dark;--page:#0a1426;--panel:#111f36;--border:#243754;--muted:#a1b1c7;--accent:#71e0c6;--gold:#ffc277;--txt:#eff6ff}
+*{box-sizing:border-box}html,body{height:100%;margin:0;background:var(--page);color:var(--txt);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+.shell{display:grid;grid-template-columns:300px minmax(0,1fr);height:100vh;direction:ltr}.sidebar{direction:rtl;overflow:auto;background:#091428;padding:12px;border-right:1px solid #233652}.view{position:relative;min-width:0;overflow:hidden;touch-action:none}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:13px;margin-bottom:10px}h1{font-size:16px;margin:0 0 2px}h2{font-size:13px;margin:0 0 10px}.muted{color:var(--muted);font-size:12px}.small{font-size:11px}.time{font-size:32px;text-align:center;font-weight:750;font-variant-numeric:tabular-nums;margin:6px 0 0}.row{display:flex;gap:8px;align-items:center}.flex{flex:1;min-width:0}.spread{justify-content:space-between}.stack{margin-top:10px}
+button,select,input[type=text]{color:var(--txt);background:#1b2d48;border:1px solid #3a5175;border-radius:8px;padding:8px 9px;font:inherit;cursor:pointer}select{width:100%}input[type=text]{cursor:text;min-width:0}button{white-space:nowrap}button.primary{background:var(--accent);border-color:var(--accent);color:#083027;font-weight:800}.row button.primary{flex:1}input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer}.field{display:block;margin:8px 0}.field span{display:block;font-size:11px;color:var(--muted);margin-bottom:4px}
+.check{display:flex;align-items:center;gap:8px;margin:9px 0;font-size:12px}input[type=checkbox]{accent-color:#71e0c6}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}.kpi{border:1px solid #243f63;border-radius:9px;padding:9px}.kpi .v{font-size:20px;font-weight:750;font-variant-numeric:tabular-nums}.kpi .l{font-size:11px;color:var(--muted)}
+hr{border:0;height:1px;background:var(--border);margin:12px 0}.notice{border:1px solid #33546c;padding:9px;border-radius:9px;background:#112840;font-size:12px;line-height:1.45}.notice.error{border-color:#945c62;color:#ffc9c9}.notice.good{border-color:#337968;color:#a4eedb}
+#map{display:block;width:100%;height:100%;background:#122b49;cursor:grab;touch-action:none}#map.dragging{cursor:grabbing}
+.float{position:absolute;pointer-events:none;z-index:3;background:rgba(9,24,42,.84);backdrop-filter:blur(8px);border:1px solid #314967;border-radius:10px;padding:8px 11px}.mapTitle{right:15px;top:14px;direction:rtl;line-height:1.45}.mapStatus{left:15px;top:14px;font-size:12px;direction:rtl;max-width:min(330px,60vw)}
+.controls{position:absolute;right:16px;bottom:16px;display:flex;gap:6px;direction:rtl}.controls button{box-shadow:0 3px 12px #0008;background:#11243e;font-size:14px}.credits{position:absolute;left:12px;bottom:11px;background:rgba(9,24,42,.7);font-size:10px;padding:3px 6px;border-radius:6px;max-width:60%;direction:ltr;text-align:left}.credits a{color:#bde7ef}.pointInfo{position:absolute;top:68px;right:16px;z-index:3;background:rgba(11,26,45,.96);border:1px solid #40577a;border-radius:12px;padding:13px;max-width:270px;direction:rtl;display:none;box-shadow:0 8px 24px #0009}.pointInfo b{font-size:16px}.close{float:left;padding:0 6px;margin-right:10px}
+#profile{width:100%;height:100px;display:block;cursor:crosshair;background:#0e2038;border-radius:8px;border:1px solid #263957}
+.swatch{display:inline-block;width:12px;height:3px;border-radius:2px;vertical-align:middle}.foot{font-size:11px;color:#a5b7cc;line-height:1.5}
+@media(max-width:720px){.shell{height:100dvh;grid-template-columns:1fr;grid-template-rows:52vh minmax(0,1fr)}.view{grid-row:1}.sidebar{grid-row:2;border-right:0;border-top:1px solid #243754}.mapTitle{top:7px;right:7px}.mapStatus{top:7px;left:7px;max-width:190px}.credits{bottom:8px}.controls{right:8px;bottom:28px}}
+
+/* Focused replay UI: search + flight data sidebar, map controls in floating menus. */
+.shell{grid-template-columns:304px minmax(0,1fr)}
+.sidebar{padding:12px 11px 16px;scrollbar-width:thin;scrollbar-color:#365376 transparent}
+.sidebar .panel{margin-bottom:10px}
+.searchPanel{border-color:#37546c;background:linear-gradient(160deg,#142e48,#10233b)}
+.searchPanel h2{font-size:14px;margin-bottom:9px}
+.searchPanel .row.stack{margin-top:0}
+.searchPanel input{height:38px}
+.searchPanel button{height:38px;background:#1f405d}
+.nearestPoint{font-size:11px;color:#a8b9cd;margin-top:11px;border-top:1px solid #2b405b;padding-top:9px;line-height:1.7}
+.nearestPoint strong{color:#8ce8d5;font-size:12px;font-weight:650}
+.searchPanel #findStatus{font-size:11px;margin-top:6px;min-height:15px;color:#9fb2c8}
+.sidebar .panel h1{font-size:16px}
+#profile{height:134px}
+.altLegend{margin-top:12px}
+.altLegendTop{display:flex;justify-content:space-between;align-items:center;gap:6px;color:#bbcae0;font-size:11px;direction:ltr}
+.altBar{margin-top:7px;height:8px;border-radius:999px;background:linear-gradient(to right,#ff8a3d 0%,#ffd166 18%,#7ee081 38%,#1fd3d8 58%,#4d8cff 78%,#b07cff 100%);border:1px solid #ffffff30}
+.altTicks{display:flex;justify-content:space-between;direction:ltr;margin-top:3px;color:#9eb1c9;font-size:10px;font-variant-numeric:tabular-nums}
+.mapControls{position:absolute;right:16px;bottom:18px;z-index:10;display:flex;align-items:center;gap:8px;direction:rtl}
+.mapControls button{background:rgba(16,34,57,.96);color:#edf7ff;border:1px solid #3b5b79;border-radius:10px;padding:10px 13px;box-shadow:0 4px 18px #0009;backdrop-filter:blur(9px)}
+.mapControls button:hover{background:#204563;border-color:#688ead}
+.mapControls .toolsPrimary{background:#236d75;border-color:#3f9999;font-weight:700}
+.mapControls .miniButton{min-width:40px;padding:10px 9px}
+.menuShell{position:relative}
+.menuPanel{position:absolute;right:0;bottom:calc(100% + 10px);width:315px;max-width:calc(100vw - 28px);max-height:min(72vh,580px);overflow-y:auto;background:rgba(12,29,49,.98);border:1px solid #52708e;border-radius:15px;padding:15px;box-shadow:0 16px 38px #000b;direction:rtl;scrollbar-width:thin}
+.menuPanel[hidden]{display:none!important}
+.menuPanel h3{font-size:14px;margin:0 0 13px;display:flex;align-items:center;justify-content:space-between}
+.menuPanel .muted{font-size:11px}
+.menuPanel .field{margin:10px 0}
+.menuPanel .field span{font-size:12px;margin-bottom:6px}
+.menuPanel select{font-size:13px;background:#162f4a;cursor:pointer}
+.menuPanel input[type=range]{margin:4px 0}
+.menuPanel .check{font-size:12px;margin:10px 0}
+.menuPanel .notice{margin-top:10px}
+.controlDivider{width:1px;height:27px;background:#54708b77}
+#loadStatus{font-size:11px;line-height:1.45}
+.quickLayerLabel{font-size:11px;color:#a8cede;white-space:nowrap}
+@media(max-width:720px){
+  .shell{height:100dvh;grid-template-columns:1fr;grid-template-rows:minmax(250px,49dvh) minmax(0,1fr)}
+  .mapControls{right:8px;bottom:14px;gap:5px}
+  .mapControls button{padding:8px 10px;font-size:12px}
+  .mapControls .miniButton{min-width:32px;padding:8px}
+  .menuPanel{width:min(318px,calc(100vw - 16px));max-height:37dvh}
+  .sidebar{padding:10px}
+  .pointInfo{max-width:min(270px,90vw)}
+  .controls{display:none}
+}
+@media(max-width:440px){.mapControls{flex-wrap:wrap;max-width:calc(100vw - 16px);justify-content:flex-start}.quickLayerLabel{display:none}}
+@media(max-width:720px){
+ .mapTitle{top:8px;right:8px;font-size:11px;padding:5px 9px}
+ .mapTitle .small{display:none}
+ .mapStatus{top:42px;left:8px;right:8px;max-width:none;font-size:10px;padding:5px 8px}
+ .pointInfo{top:78px;right:8px}
+ .credits{bottom:57px;left:8px;font-size:9px;max-width:calc(100vw - 16px)}
+}
+
+/* Reusable-flight importing. Small and functional in the existing sidebar. */
+.importPanel{background:linear-gradient(160deg,#16324b,#10253d);border-color:#3d7087;padding:12px}
+.importPanel .titleLoad{font-weight:750;font-size:14px}
+.importPanel button.primary{font-size:12px;padding:7px 10px}
+.loadedName{font-weight:700;margin-top:9px;font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;direction:auto;text-align:right}
+.importPanel #fileInfo{margin-top:3px;line-height:1.5}
+.importError{margin-top:8px;background:#4b2132;border:1px solid #c86f7c;color:#ffdddd;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.4}
+.importError[hidden],.dropCover[hidden]{display:none!important}
+.dropCover{z-index:35;position:absolute;inset:10px;display:grid;place-items:center;pointer-events:none;background:#0a2039e8;border:3px dashed #73d9c4;border-radius:18px;color:#e6fffa;text-align:center;font-size:20px}
+.dropCover div{max-width:90%;padding:25px}
+@media(max-width:720px){.importPanel button.primary{font-size:11px;padding:7px 8px}.dropCover{font-size:17px}}
