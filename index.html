@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flight Replay Analyzer | תחקור טיסות</title>
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar">
+  <section class="panel importPanel">
+    <div class="row spread"><div class="titleLoad">✈ קובץ טיסה</div><button id="openFile" class="primary" type="button">＋ פתח JSON / GPX</button></div>
+    <input id="flightFile" type="file" accept=".json,.gpx,application/json,application/gpx+xml,text/xml,application/xml" hidden>
+    <div id="flightName" class="loadedName" title="שם הטיסה">מסלול הדגמה סינתטי</div>
+    <div id="fileInfo" class="muted small" aria-live="polite">אפשר גם לגרור לכאן קובץ טיסה. הטעינה מתבצעת מקומית בדפדפן.</div>
+    <div id="importError" class="importError" role="alert" hidden></div>
+  </section>
+  <section class="panel searchPanel">
+    <h2>⌕ חיפוש נקודת ניווט</h2>
+    <div class="row"><input id="search" type="text" class="flex" list="pointOptions" placeholder="למשל SEGEV / שגב" autocomplete="off" aria-label="חיפוש נקודת CVFR"><button id="find" type="button">מצא</button></div>
+    <datalist id="pointOptions"></datalist>
+    <div class="nearestPoint">הנקודה הקרובה למטוס: <strong id="near">—</strong></div>
+    <div id="findStatus" aria-live="polite">חיפוש לפי קוד באנגלית או שם בעברית</div>
+  </section>
+  <section class="panel">
+    <h1>▶ נגן תחקור</h1><div class="muted" id="flightDate">נתוני הדגמה בלבד</div>
+    <div class="time" id="clock">—</div>
+    <div class="row spread muted small"><span id="elapsed">—</span><span id="pointCount">—</span></div>
+    <input id="timeline" aria-label="ציר זמן" type="range" min="0" max="1000" value="0">
+    <div class="row"><button class="primary" id="play">▶ נגן</button><button id="restart" aria-label="התחל מחדש">↺</button><select id="speed" aria-label="מהירות ניגון" style="width:86px"><option value="1">1×</option><option value="5">5×</option><option value="10">10×</option><option value="30">30×</option><option value="60" selected>60×</option><option value="120">120×</option></select></div>
+    <label class="check"><input id="follow" type="checkbox" checked>עקוב אחרי המטוס בזמן הניגון</label>
+  </section>
+  <section class="panel">
+    <h2>נתוני הטיסה</h2><div class="kpis">
+      <div class="kpi"><div class="l">Groundspeed משוער</div><div><span class="v" id="gs">—</span> kt</div></div>
+      <div class="kpi"><div class="l">גובה GPS</div><div><span class="v" id="alt">—</span> ft</div></div>
+      <div class="kpi"><div class="l">דיוק אופקי GPS</div><div><span class="v" id="acc">—</span> m</div></div>
+      <div class="kpi"><div class="l">מרחק מצטבר</div><div><span class="v" id="dist">—</span> NM</div></div>
+    </div>
+  </section>
+  <section class="panel">
+    <h2>פרופיל גובה GPS</h2><canvas id="profile"></canvas>
+    <div class="muted small">לחיצה על הגרף תקפיץ לנקודה המתאימה בזמן.</div>
+    <div class="altLegend"><div class="altLegendTop"><span>גובה נמוך</span><span>צבע המסלול לפי גובה</span><span>גובה גבוה</span></div>
+      <div class="altBar" id="altBar"></div><div class="altTicks"><span id="minAlt">0 ft</span><span id="midAlt">—</span><span id="maxAlt">—</span></div><div id="altLegendMessage" class="muted small" style="margin-top:5px">צבעים יחסיים לגובה בטיסה</div>
+    </div>
+  </section>
+  <div class="foot" style="padding:2px 6px 10px">הקבצים נשארים בדפדפן שלך ואינם נשלחים לשרת · המפות נטענות מספקי מפות חיצוניים · לא לניווט מבצעי</div>
+</aside>
+<div class="view"><canvas id="map" aria-label="מפה אינטראקטיבית של הטיסה"></canvas><div id="dropCover" class="dropCover" hidden><div>גרור לכאן קובץ <b>JSON</b> או <b>GPX</b></div></div>
+ <div class="float mapTitle"><b id="mapFlightTitle">מסלול הדגמה סינתטי</b><div class="small muted">מפות Web Mercator · תחקור GPS</div></div>
+ <div class="float mapStatus" id="mapStatus">מתחבר למקורות המפות…</div>
+ <div class="pointInfo" id="info"><button class="close" id="closeInfo">✕</button><div id="infoBody"></div></div>
+ 
+ <div class="mapControls" aria-label="כלי מפה">
+   <div class="menuShell">
+     <button id="layersToggle" class="toolsPrimary" type="button" aria-expanded="false" aria-controls="layersPanel">▧ שכבות</button>
+     <div class="menuPanel" id="layersPanel" hidden>
+       <h3>שכבות המפה <span class="muted">בחירה נפרדת של מפות</span></h3>
+       <label class="field"><span>מפת רקע</span><select id="basemap">
+         <option value="esriTopo">טופוגרפית · Esri</option><option value="esriStreet">רחובות · Esri</option>
+         <option value="esriSat">לוויין · Esri</option><option value="carto">רחובות · Carto</option>
+         <option value="none">ללא רקע</option>
+       </select></label>
+       <label class="field"><span>תרשים תעופתי (Overlay)</span><select id="chart">
+         <option value="CVFR">CVFR · ישראל</option><option value="NAV">Navigation</option>
+         <option value="LOW">Low Altitude</option><option value="HELI">Helicopters</option>
+         <option value="none">ללא תרשים</option>
+       </select></label>
+       <div class="row spread muted small"><span>שקיפות תרשים</span><span id="opacityValue">80%</span></div>
+       <input id="chartOpacity" type="range" min="0" max="100" value="80" aria-label="אטימות מפת הניווט">
+       <label class="check"><input id="showPoints" type="checkbox" checked>הצג נקודות דיווח על המפה</label>
+       <div id="loadStatus" class="notice" aria-live="polite">טוען אריחי מפה…</div>
+     </div>
+   </div>
+   <div class="menuShell">
+     <button id="settingsToggle" type="button" aria-expanded="false" aria-controls="settingsPanel">⚙ הגדרות</button>
+     <div class="menuPanel" id="settingsPanel" hidden>
+       <h3>הגדרות תצוגה</h3>
+       <label class="field"><span>איכות התרשים התעופתי</span><select id="chartQuality">
+         <option value="ultra" selected>חדה במיוחד · מומלץ</option>
+         <option value="balanced">חדה · פחות נתונים</option>
+         <option value="native">רגילה · חסכונית</option>
+       </select></label>
+       <div class="muted small" id="qualityInfo">חדות גבוהה כברירת מחדל.</div>
+       <hr>
+       <label class="check"><input id="showNames" type="checkbox" checked>הצג שמות וקודים של נקודות</label>
+       <label class="check"><input id="showWholeTrack" type="checkbox" checked>הצג גם את יתרת המסלול</label>
+       <div class="muted small">הקטע שכבר בוצע נצבע אוטומטית לפי גובה GPS, כשהמידע קיים.</div><hr><button id="loadDemo" type="button">טען מסלול הדגמה סינתטי</button>
+     </div>
+   </div>
+   <div class="controlDivider"></div>
+   <button class="miniButton" id="fitTrack" type="button" title="התאם למסלול" aria-label="התאם למסלול">⤢</button>
+   <button class="miniButton" id="zoomIn" type="button" title="התקרב" aria-label="התקרב">＋</button>
+   <button class="miniButton" id="zoomOut" type="button" title="התרחק" aria-label="התרחק">−</button>
+ </div>
+ <div class="credits">CVFR: flight-maps.com / CAAI via NavAid · Maps: Esri / Carto / OSM</div>
+</div></div>
+<script src="assets/cvfr-points.js" defer></script>
+<script src="assets/app.js" defer></script>
+</body></html>
