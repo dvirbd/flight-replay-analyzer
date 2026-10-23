@@ -1,0 +1,402 @@
+// Flight Replay Analyzer v1.0.0
+// Browser-only file processing. Map imagery is loaded from the selected external providers.
+// The bundled starter route is synthetic. Do not add private flight logs to the repository.
+
+'use strict';
+const SAMPLE_TRACK=[{"lat":31.45,"lon":34.76,"t":1735714800000,"alt":80.0,"acc":5.0,"dist":0,"gs":97.8,"hdg":51.2},{"lat":31.456804,"lon":34.769923,"t":1735714824000,"alt":99.7,"acc":5.0,"dist":1207.6,"gs":97.8,"hdg":51.2},{"lat":31.463512,"lon":34.779606,"t":1735714848000,"alt":131.8,"acc":5.0,"dist":2390.8,"gs":95.8,"hdg":50.9},{"lat":31.470029,"lon":34.788822,"t":1735714872000,"alt":170.8,"acc":5.0,"dist":3526.2,"gs":92.0,"hdg":50.3},{"lat":31.476265,"lon":34.797369,"t":1735714896000,"alt":214.5,"acc":5.0,"dist":4592.9,"gs":86.4,"hdg":49.5},{"lat":31.482137,"lon":34.805079,"t":1735714920000,"alt":261.6,"acc":5.0,"dist":5573.1,"gs":79.4,"hdg":48.2},{"lat":31.48757,"lon":34.811829,"t":1735714944000,"alt":310.8,"acc":5.0,"dist":6453.3,"gs":71.3,"hdg":46.7},{"lat":31.4925,"lon":34.817546,"t":1735714968000,"alt":361.3,"acc":5.0,"dist":7224.2,"gs":62.4,"hdg":44.7},{"lat":31.496874,"lon":34.822212,"t":1735714992000,"alt":412.1,"acc":5.0,"dist":7881.7,"gs":53.3,"hdg":42.3},{"lat":31.500652,"lon":34.825863,"t":1735715016000,"alt":462.3,"acc":5.0,"dist":8426.1,"gs":44.1,"hdg":39.5},{"lat":31.503809,"lon":34.82859,"t":1735715040000,"alt":511.3,"acc":5.0,"dist":8862.0,"gs":35.3,"hdg":36.4},{"lat":31.506334,"lon":34.830531,"t":1735715064000,"alt":558.2,"acc":5.0,"dist":9197.7,"gs":27.2,"hdg":33.2},{"lat":31.50823,"lon":34.831867,"t":1735715088000,"alt":602.5,"acc":5.0,"dist":9443.7,"gs":19.9,"hdg":31.0},{"lat":31.509516,"lon":34.832809,"t":1735715112000,"alt":643.5,"acc":5.0,"dist":9612.3,"gs":13.7,"hdg":32.0},{"lat":31.510224,"lon":34.833591,"t":1735715136000,"alt":680.6,"acc":5.0,"dist":9720.4,"gs":8.8,"hdg":43.3},{"lat":31.510401,"lon":34.834453,"t":1735715160000,"alt":713.4,"acc":5.0,"dist":9804.5,"gs":6.8,"hdg":76.5},{"lat":31.510105,"lon":34.835633,"t":1735715184000,"alt":741.4,"acc":5.0,"dist":9921.1,"gs":9.4,"hdg":106.4},{"lat":31.509407,"lon":34.837351,"t":1735715208000,"alt":764.2,"acc":5.0,"dist":10101.5,"gs":14.6,"hdg":115.5},{"lat":31.508386,"lon":34.839798,"t":1735715232000,"alt":781.6,"acc":5.0,"dist":10359.7,"gs":20.9,"hdg":116.1},{"lat":31.507128,"lon":34.843128,"t":1735715256000,"alt":793.4,"acc":5.0,"dist":10705.0,"gs":28.0,"hdg":113.9},{"lat":31.505725,"lon":34.847449,"t":1735715280000,"alt":799.3,"acc":5.0,"dist":11143.4,"gs":35.5,"hdg":110.8},{"lat":31.504275,"lon":34.852815,"t":1735715304000,"alt":799.3,"acc":5.0,"dist":11677.0,"gs":43.2,"hdg":107.6},{"lat":31.502872,"lon":34.859226,"t":1735715328000,"alt":793.4,"acc":5.0,"dist":12304.5,"gs":50.8,"hdg":104.4},{"lat":31.501614,"lon":34.866627,"t":1735715352000,"alt":781.6,"acc":5.0,"dist":13020.0,"gs":57.9,"hdg":101.3},{"lat":31.500593,"lon":34.874912,"t":1735715376000,"alt":764.2,"acc":5.0,"dist":13813.7,"gs":64.3,"hdg":98.2},{"lat":31.499895,"lon":34.883926,"t":1735715400000,"alt":741.4,"acc":5.0,"dist":14671.8,"gs":69.5,"hdg":95.2},{"lat":31.499599,"lon":34.893478,"t":1735715424000,"alt":713.4,"acc":5.0,"dist":15578.0,"gs":73.4,"hdg":92.1},{"lat":31.499776,"lon":34.903347,"t":1735715448000,"alt":680.6,"acc":5.0,"dist":16513.9,"gs":75.8,"hdg":88.8},{"lat":31.500484,"lon":34.913297,"t":1735715472000,"alt":643.5,"acc":5.0,"dist":17460.5,"gs":76.7,"hdg":85.2},{"lat":31.50177,"lon":34.923086,"t":1735715496000,"alt":602.5,"acc":5.0,"dist":18399.6,"gs":76.1,"hdg":81.2},{"lat":31.503666,"lon":34.932482,"t":1735715520000,"alt":558.2,"acc":5.0,"dist":19315.0,"gs":74.1,"hdg":76.7},{"lat":31.506191,"lon":34.941273,"t":1735715544000,"alt":511.3,"acc":5.0,"dist":20194.4,"gs":71.2,"hdg":71.4},{"lat":31.509348,"lon":34.949278,"t":1735715568000,"alt":462.3,"acc":5.0,"dist":21030.6,"gs":67.7,"hdg":65.2},{"lat":31.513126,"lon":34.956358,"t":1735715592000,"alt":412.1,"acc":5.0,"dist":21822.4,"gs":64.1,"hdg":58.0},{"lat":31.5175,"lon":34.962424,"t":1735715616000,"alt":361.3,"acc":5.0,"dist":22575.5,"gs":61.0,"hdg":49.8},{"lat":31.52243,"lon":34.967439,"t":1735715640000,"alt":310.8,"acc":5.0,"dist":23301.1,"gs":58.8,"hdg":40.9},{"lat":31.527863,"lon":34.971421,"t":1735715664000,"alt":261.6,"acc":5.0,"dist":24013.4,"gs":57.7,"hdg":32.0},{"lat":31.533735,"lon":34.974442,"t":1735715688000,"alt":214.5,"acc":5.0,"dist":24726.4,"gs":57.7,"hdg":23.7},{"lat":31.539971,"lon":34.976627,"t":1735715712000,"alt":170.8,"acc":5.0,"dist":25450.0,"gs":58.6,"hdg":16.6},{"lat":31.546488,"lon":34.978143,"t":1735715736000,"alt":131.8,"acc":5.0,"dist":26188.8,"gs":59.8,"hdg":11.2},{"lat":31.553196,"lon":34.979191,"t":1735715760000,"alt":99.7,"acc":5.0,"dist":26941.3,"gs":60.9,"hdg":7.6},{"lat":31.56,"lon":34.98,"t":1735715784000,"alt":80.0,"acc":5.0,"dist":27701.7,"gs":61.6,"hdg":5.8}];
+
+let TRACK=SAMPLE_TRACK.map(p=>({...p}));
+const PREFIX='https://navaid-tiles.supino.org';
+const sources={
+  esriTopo:{label:'Esri Topo',min:0,max:19,url:(z,x,y)=>`https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/${z}/${y}/${x}`},
+  esriStreet:{label:'Esri Streets',min:0,max:19,url:(z,x,y)=>`https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${y}/${x}`},
+  esriSat:{label:'Esri Imagery',min:0,max:19,url:(z,x,y)=>`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`},
+  carto:{label:'Carto Light',min:0,max:19,url:(z,x,y)=>`https://basemaps.cartocdn.com/light_all/${z}/${x}/${y}.png`},
+  CVFR:{label:'CVFR',min:6,max:13,url:(z,x,y)=>`${PREFIX}/CVFR/${z}/${x}/${y}.png`},
+  NAV:{label:'Navigation',min:6,max:13,url:(z,x,y)=>`${PREFIX}/Israel-Navigation/${z}/${x}/${y}.png`},
+  LOW:{label:'Low Altitude',min:6,max:13,url:(z,x,y)=>`${PREFIX}/LSA-Low-Altitude/${z}/${x}/${y}.png`},
+  HELI:{label:'Helicopters',min:6,max:12,url:(z,x,y)=>`${PREFIX}/Israel-Helicopters/${z}/${x}/${y}.png`}
+};
+const $=id=>document.getElementById(id);
+const canvas=$('map'),ctx=canvas.getContext('2d'),profile=$('profile'),pctx=profile.getContext('2d');
+const chartCanvas=document.createElement('canvas'),chartCtx=chartCanvas.getContext('2d');
+const EARTH=6371008.8, DEG=Math.PI/180;
+let t0=TRACK[0].t,t1=TRACK.at(-1).t,duration=t1-t0;
+let ALT_MIN=0,ALT_MAX=1,ALT_RANGE=1,hasAltitudes=true,hasAccuracies=true,hasRealTimes=true;
+let flightTitle="מסלול הדגמה סינתטי";
+let at=t0,playing=false,speed=60,follow=true,lastFrame=0;
+let zoom=10,center={lat:32.78,lon:35.23};
+let dpr=1,dispW=1,dispH=1,selected=null,lastPos=null;
+let dragging=false,dragPos=null,startCenter=null,moved=false;
+const stats={};const cache=new Map(); const MAX_CACHE=900;
+let base='esriTopo',chart='CVFR',opacity=.8,chartAutoOff=false;
+const loadedCount={};const failedCount={};let baselineFallback=false;
+const els={...{}};
+function merc(lat,lon,z=0){const bounded=Math.max(-85.05112878,Math.min(85.05112878,lat)); const s=Math.sin(bounded*DEG);const r=256*Math.pow(2,z);return {x:(lon+180)/360*r,y:(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*r};}
+function unmerc(x,y,z=0){const r=256*Math.pow(2,z);const n=Math.PI-2*Math.PI*y/r;return {lon:x/r*360-180,lat:180/Math.PI*Math.atan(Math.sinh(n))};}
+function worldCenter(z=0){return merc(center.lat,center.lon,z);}
+function project(lat,lon){let p=merc(lat,lon,zoom),c=worldCenter(zoom);return {x:dispW/2+p.x-c.x,y:dispH/2+p.y-c.y};}
+function unproject(x,y){let c=worldCenter(zoom);return unmerc(c.x+x-dispW/2,c.y+y-dispH/2,zoom);}
+function formatTime(ms){return new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jerusalem',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(ms));}
+function durFormat(ms){let s=Math.max(0,Math.floor(ms/1000));return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,'0')).join(':');}
+function hav(a,b,c,d){const dlat=(c-a)*DEG,dlon=(d-b)*DEG;const v=Math.sin(dlat/2)**2+Math.cos(a*DEG)*Math.cos(c*DEG)*Math.sin(dlon/2)**2;return 2*EARTH*Math.asin(Math.sqrt(v));}
+function clamp(v,min,max){return Math.max(min,Math.min(max,v));}
+function lerp(a,b,t){return a+(b-a)*t;}
+function hexRgb(hex){const s=hex.replace('#','');return {r:parseInt(s.slice(0,2),16),g:parseInt(s.slice(2,4),16),b:parseInt(s.slice(4,6),16)};}
+const ALT_STOPS=[
+  {t:0.00,c:hexRgb('#ff8a3d')},
+  {t:0.18,c:hexRgb('#ffd166')},
+  {t:0.38,c:hexRgb('#7ee081')},
+  {t:0.58,c:hexRgb('#1fd3d8')},
+  {t:0.78,c:hexRgb('#4d8cff')},
+  {t:1.00,c:hexRgb('#b07cff')}
+];
+function altColor(alt){
+  if(!hasAltitudes||!Number.isFinite(alt))return '#41d8c4';
+  const u=clamp((alt-ALT_MIN)/ALT_RANGE,0,1);
+  for(let i=1;i<ALT_STOPS.length;i++){
+    const a=ALT_STOPS[i-1],b=ALT_STOPS[i];
+    if(u<=b.t){
+      const f=(u-a.t)/Math.max(1e-9,b.t-a.t);
+      const r=Math.round(lerp(a.c.r,b.c.r,f)), g=Math.round(lerp(a.c.g,b.c.g,f)), bl=Math.round(lerp(a.c.b,b.c.b,f));
+      return `rgb(${r},${g},${bl})`;
+    }
+  }
+  const c=ALT_STOPS[ALT_STOPS.length-1].c; return `rgb(${c.r},${c.g},${c.b})`;
+}
+function findSegment(ms){let lo=0,hi=TRACK.length-1;while(lo<hi){let m=(lo+hi+1)>>1;if(TRACK[m].t<=ms)lo=m;else hi=m-1;}return lo;}
+function currentState(ms){
+ let i=findSegment(ms),a=TRACK[i],b=TRACK[Math.min(i+1,TRACK.length-1)];
+ // GPX may hold more than one track segment: do not invent motion across the gap.
+ if(b.segmentStart && ms<b.t) return {...a,i,gs:0};
+ const f=b.t>a.t?clamp((ms-a.t)/(b.t-a.t),0,1):0;
+ let angleDiff=((b.hdg-a.hdg+540)%360)-180;
+ const aAlt=Number.isFinite(a.alt)?a.alt:null,bAlt=Number.isFinite(b.alt)?b.alt:null;
+ return {i,lat:lerp(a.lat,b.lat,f),lon:lerp(a.lon,b.lon,f),alt:aAlt!==null&&bAlt!==null?lerp(aAlt,bAlt,f):(aAlt??bAlt),acc:Number.isFinite(a.acc)&&Number.isFinite(b.acc)?lerp(a.acc,b.acc,f):null,dist:lerp(a.dist,b.dist,f),gs:hasRealTimes?lerp(a.gs,b.gs,f):null,hdg:(a.hdg+angleDiff*f+360)%360};
+}
+function queueDraw(){if(queueDraw.pending)return;queueDraw.pending=true;requestAnimationFrame(()=>{queueDraw.pending=false;draw();});} queueDraw.pending=false;
+function loadTile(key,src,z,x,y){let rec=cache.get(key);if(rec)return rec; const img=new Image();rec={state:'loading',img,at:Date.now(),src};cache.set(key,rec);img.onload=()=>{rec.state='ok'; loadedCount[src]=(loadedCount[src]||0)+1;queueDraw();};img.onerror=()=>{rec.state='error';failedCount[src]=(failedCount[src]||0)+1;queueDraw();}; img.src=sources[src].url(z,x,y);if(cache.size>MAX_CACHE){for(const [k,v] of cache){if(v.state!=='loading'){cache.delete(k);if(cache.size<=MAX_CACHE-80)break;}}}return rec;}
+// Use higher native zoom tiles even when the user is viewing a wider map.
+// Separate levels are NOT stretched PDF images: all levels use the exact same
+// XYZ / Web Mercator projection as NavAid, so the alignment is preserved.
+function tileGeometry(z,view){
+ const sc=Math.pow(2,view.zoom-z),wc=merc(view.center.lat,view.center.lon,z),ts=256*sc;
+ const x0=Math.floor((wc.x-view.w/(2*sc))/256),x1=Math.ceil((wc.x+view.w/(2*sc))/256);
+ const y0=Math.floor((wc.y-view.h/(2*sc))/256),y1=Math.ceil((wc.y+view.h/(2*sc))/256);
+ return {sc,wc,ts,x0,x1,y0,y1,count:Math.max(0,x1-x0+1)*Math.max(0,y1-y0+1)};
+}
+function chartLevelForView(source){
+ const s=sources[source];if(!s)return 0;
+ const native=Math.max(s.min,Math.min(s.max,Math.floor(zoom)));
+ const quality=$('chartQuality').value;
+ if(quality==='native')return native;
+ // Even in 'ultra' mode, limit the request count (and bandwidth) per view.
+ // The chart provider publishes native tiles only through level 13 (12 for helicopters).
+ const budget=quality==='ultra'?500:190;
+ const view={center,zoom,w:dispW,h:dispH};
+ for(let level=Math.min(s.max,Math.floor(zoom)+3);level>native;level--){
+   if(tileGeometry(level,view).count<=budget)return level;
+ }
+ return native;
+}
+function tileLayer(source,layerOpacity,level=null,view=null,target=ctx){
+ if(!source||source==='none'||layerOpacity<=0)return 0;
+ const s=sources[source];if(!s)return 0;
+ const v=view||{center,zoom,w:dispW,h:dispH};
+ const z=Math.max(s.min,Math.min(s.max,level===null?Math.floor(v.zoom):level));
+ const geom=tileGeometry(z,v);let drawn=0;
+ const isChart=source==='CVFR'||source==='NAV'||source==='LOW'||source==='HELI';
+ const maxTile=Math.pow(2,z);
+ target.save();target.globalAlpha=layerOpacity;target.imageSmoothingEnabled=true;target.imageSmoothingQuality='high';
+ for(let y=geom.y0;y<=geom.y1;y++){
+  if(y<0||y>=maxTile)continue;
+  for(let x=geom.x0;x<=geom.x1;x++){
+   if(x<0||x>=maxTile)continue;
+   if(isChart){const p=unmerc((x+.5)*256,(y+.5)*256,z);if(p.lat<28.1||p.lat>34.5||p.lon<33.55||p.lon>36.8)continue;}
+   const sx=(x*256-geom.wc.x)*geom.sc+v.w/2,sy=(y*256-geom.wc.y)*geom.sc+v.h/2;
+   const key=`${source}:${z}:${x}:${y}`,tile=loadTile(key,source,z,x,y);
+   if(tile.state==='ok'){
+    // 0.4px overlap prevents hairline seams between downsampled raster tiles.
+    try{target.drawImage(tile.img,sx,sy,geom.ts+.4,geom.ts+.4);drawn++;}catch(e){}
+   }
+  }
+ }
+ target.restore();return drawn;
+}
+function drawChartHQ(){
+ if(chart==='none'||opacity<=0)return;
+ // Composite the full chart first, then apply opacity exactly once.
+ // Otherwise two resolution passes at opacity 80% would incorrectly turn into 96%.
+ const native=Math.max(sources[chart].min,Math.min(sources[chart].max,Math.floor(zoom)));
+ chartCtx.setTransform(dpr,0,0,dpr,0,0);chartCtx.clearRect(0,0,dispW,dispH);
+ // Coarse chart underneath prevents blank cells while detailed tiles load.
+ tileLayer(chart,1,native,null,chartCtx);
+ const fine=chartLevelForView(chart);
+ if(fine!==native)tileLayer(chart,1,fine,null,chartCtx);
+ ctx.save();ctx.globalAlpha=opacity;ctx.drawImage(chartCanvas,0,0,dispW,dispH);ctx.restore();
+ $('qualityInfo').textContent='מפת '+sources[chart].label+': רמת פירוט '+fine+' מתוך '+sources[chart].max+' · זום תצוגה '+zoom.toFixed(1)+'.';
+}
+function drawOfflineGrid(){ctx.fillStyle='#142a44';ctx.fillRect(0,0,dispW,dispH);
+ const c=worldCenter(zoom),mid=unproject(dispW/2,dispH/2);const latDegrees=[.02,.05,.1,.2,.5,1,2];let diff=unproject(dispW/2,dispH/2+100).lat-mid.lat;let step=latDegrees.find(s=>s>Math.abs(diff)*1.1)||5;
+ ctx.strokeStyle='rgba(195,220,246,.10)';ctx.lineWidth=1;ctx.font='11px system-ui';ctx.fillStyle='rgba(220,235,250,.48)';
+ let a=unproject(0,0),b=unproject(dispW,dispH);
+ for(let lat=Math.ceil(b.lat/step)*step;lat<a.lat;lat+=step){let y=project(lat,mid.lon).y;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(dispW,y);ctx.stroke();ctx.fillText(lat.toFixed(2)+'°N',8,y-3);}
+ for(let lon=Math.ceil(a.lon/step)*step;lon<b.lon;lon+=step){let x=project(mid.lat,lon).x;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,dispH);ctx.stroke();ctx.fillText(lon.toFixed(2)+'°E',x+3,16);}
+}
+function drawRoute(pos){
+ if(TRACK.length<2)return;
+ const whole=$('showWholeTrack').checked;
+ ctx.lineJoin='round';ctx.lineCap='round';
+ if(whole){
+  ctx.beginPath();let started=false;
+  for(let i=0;i<TRACK.length;i++){const a=TRACK[i],p=project(a.lat,a.lon);if(!started||a.segmentStart){ctx.moveTo(p.x,p.y);started=true;}else ctx.lineTo(p.x,p.y);}
+  ctx.strokeStyle='rgba(255,183,107,.34)';ctx.lineWidth=3;ctx.stroke();
+ }
+ const lastIndex=findSegment(at),flown=TRACK.slice(0,lastIndex+1);
+ if(flown.length && at>flown.at(-1).t && lastIndex<TRACK.length-1 && !TRACK[lastIndex+1].segmentStart) flown.push({...pos,t:at});
+ if(flown.length>=2){
+   ctx.beginPath();let started=false;
+   for(const p of flown){const pt=project(p.lat,p.lon);if(!started||p.segmentStart){ctx.moveTo(pt.x,pt.y);started=true;}else ctx.lineTo(pt.x,pt.y);}
+   ctx.strokeStyle='rgba(2,18,28,.72)';ctx.lineWidth=6.6;ctx.stroke();
+   for(let j=1;j<flown.length;j++){
+     const a=flown[j-1],b=flown[j];if(b.segmentStart)continue;
+     const pa=project(a.lat,a.lon),pb=project(b.lat,b.lon);
+     ctx.beginPath();ctx.moveTo(pa.x,pa.y);ctx.lineTo(pb.x,pb.y);
+     const alt=(Number.isFinite(a.alt)&&Number.isFinite(b.alt))?(a.alt+b.alt)/2:null;
+     ctx.strokeStyle=altColor(alt);ctx.lineWidth=4.2;ctx.shadowColor='rgba(4,24,38,.45)';ctx.shadowBlur=3;ctx.stroke();
+   }
+   ctx.shadowBlur=0;
+ }
+ const start=project(TRACK[0].lat,TRACK[0].lon),end=project(TRACK.at(-1).lat,TRACK.at(-1).lon);
+ for(const [p,col] of [[start,'#65dcca'],[end,'#ffc67f']]){ctx.beginPath();ctx.arc(p.x,p.y,5.5,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle='#071222';ctx.stroke();}
+ const cur=project(pos.lat,pos.lon);
+ ctx.save();ctx.translate(cur.x,cur.y);ctx.rotate((pos.hdg||0)*DEG);ctx.fillStyle='#fff';ctx.strokeStyle='#082135';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-16);ctx.lineTo(6,-1);ctx.lineTo(13,4);ctx.lineTo(13,9);ctx.lineTo(3,6);ctx.lineTo(3,12);ctx.lineTo(7,15);ctx.lineTo(-7,15);ctx.lineTo(-3,12);ctx.lineTo(-3,6);ctx.lineTo(-13,9);ctx.lineTo(-13,4);ctx.lineTo(-6,-1);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+}
+
+function drawPoints(pos){
+ let nearest=null,nd=Infinity;for(const p of POINTS){let dist=hav(pos.lat,pos.lon,p.lat,p.lng);if(dist<nd){nd=dist;nearest=p;}}
+ $('near').textContent=nearest?`${nearest.code} · ${nearest.he} · ${(nd/1852).toFixed(1)} NM`:'—';
+ if(!$('showPoints').checked)return;
+ const showNames=$('showNames').checked, candidates=[];
+ for(const p of POINTS){
+   const q=project(p.lat,p.lng);if(q.x<-30||q.x>dispW+30||q.y<-30||q.y>dispH+30)continue;
+   const col=p.type==='חובה'?'#ffd27c':p.type==='דרישה'?'#79e5db':'#c7bbff';
+   ctx.beginPath();ctx.arc(q.x,q.y,p.type==='ARP'?5:4,0,Math.PI*2);
+   ctx.fillStyle=col;ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle='#103448';ctx.stroke();
+   if(selected&&selected.code===p.code){ctx.beginPath();ctx.arc(q.x,q.y,12,0,Math.PI*2);ctx.strokeStyle='#ff7778';ctx.lineWidth=2;ctx.stroke();}
+   if(showNames&&zoom>=9.2){
+     const km=hav(pos.lat,pos.lon,p.lat,p.lng)/1000;
+     // Prefer waypoints nearest the aircraft, not distant unrelated labels.
+     candidates.push({p,q,priority:(selected&&selected.code===p.code?-10000:km)+(p.type==='ARP'?1:0)});
+   }
+ }
+ if(!showNames)return;
+ candidates.sort((a,b)=>a.priority-b.priority);
+ const labelCap=zoom<10.5?15:zoom<11.5?27:zoom<13?45:80;
+ const occupied=[];let count=0;
+ ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.font='12px system-ui';
+ for(const {p,q} of candidates){
+   if(count>=labelCap)break;
+   const label=p.code+' · '+p.he;
+   const tw=ctx.measureText(label).width;
+   const box={x:q.x-tw/2-6,y:q.y-27,w:tw+12,h:20};
+   if(box.x<1||box.y<1||box.x+box.w>dispW-1||box.y+box.h>dispH-1)continue;
+   if(occupied.some(r=>r.x<box.x+box.w+5&&r.x+r.w+5>box.x&&r.y<box.y+box.h+5&&r.y+r.h+5>box.y))continue;
+   occupied.push(box);count++;
+   ctx.fillStyle='rgba(9,29,49,.9)';ctx.fillRect(box.x,box.y,box.w,box.h);
+   ctx.fillStyle='#fff';ctx.fillText(label,q.x,q.y-12);
+ }
+}
+function draw(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,dispW,dispH);drawOfflineGrid();tileLayer(base,1);drawChartHQ();
+ const pos=currentState(at);lastPos=pos;drawPoints(pos);drawRoute(pos);
+ $('clock').textContent=hasRealTimes?formatTime(at):durFormat(at-t0);$('elapsed').textContent=durFormat(at-t0)+' / '+durFormat(duration);$('timeline').value=Math.round((at-t0)/Math.max(1,duration)*1000);
+ $('gs').textContent=hasRealTimes&&Number.isFinite(pos.gs)?Math.round(pos.gs):'—';$('alt').textContent=Number.isFinite(pos.alt)?Math.round(pos.alt*3.28084).toLocaleString('en-US'):'—';$('acc').textContent=Number.isFinite(pos.acc)?Math.round(pos.acc):'—';$('dist').textContent=(pos.dist/1852).toFixed(1);
+ const st=$('mapStatus'),ls=$('loadStatus'),chartLoad=loadedCount[chart]||0,baseLoad=loadedCount[base]||0,chartErr=failedCount[chart]||0,baseErr=failedCount[base]||0;
+ const primary=base==='none'?'רקע: ללא (רשת קואורדינטות)':baseLoad?'רקע: '+sources[base].label+' ✓':baseErr>=3?'רקע: חיבור נכשל':'רקע: טוען';
+ const secondary=chart==='none'?'CVFR: כבוי':chartLoad?'תרשים: '+sources[chart].label+' ✓':chartErr>=3?'תרשים: לא נטען':'תרשים: טוען';
+ st.textContent=primary+' · '+secondary;
+ if(baseLoad||chartLoad){ls.className='notice good';ls.textContent='מנגנון המפה פעיל. הנתונים הגאוגרפיים והמסלול משתמשים באותה הקרנה (Web Mercator).';}
+ else if(baseErr>=3&&chartErr>=3){ls.className='notice error';ls.textContent='ספקי האריחים לא נגישים כעת. הנתיב ונקודות הדיווח נשארים במיקומם המדויק על רשת הקואורדינטות; אפשר לבחור רקע אחר בתפריט.';}
+ else{ls.className='notice';ls.textContent='טוען אריחים מהספקים. אין צורך בספריית מפות חיצונית או CDN להפעלת הנגן.';}
+}
+function fitTrack(){let south=90,north=-90,west=180,east=-180;for(const p of TRACK){south=Math.min(south,p.lat);north=Math.max(north,p.lat);west=Math.min(west,p.lon);east=Math.max(east,p.lon);}fitBounds(south,west,north,east);}
+function fitBounds(south,west,north,east){const p=merc(north,west,0),q=merc(south,east,0);const spanX=Math.max(1,q.x-p.x),spanY=Math.max(1,q.y-p.y);
+ zoom=Math.max(2,Math.min(16,Math.log2(Math.min(Math.max(100,dispW-110)/spanX,Math.max(100,dispH-110)/spanY))));center=unmerc((p.x+q.x)/2,(p.y+q.y)/2,0);queueDraw();}
+function zoomAt(newZoom,screenX,screenY){const before=unproject(screenX,screenY);zoom=Math.max(5,Math.min(18.5,newZoom));const after=unproject(screenX,screenY);const c=merc(center.lat,center.lon,zoom);const a=merc(before.lat,before.lon,zoom),b=merc(after.lat,after.lon,zoom);center=unmerc(c.x+(a.x-b.x),c.y+(a.y-b.y),zoom);queueDraw();}
+function resize(){dpr=Math.min(window.devicePixelRatio||1,2);dispW=Math.max(1,canvas.clientWidth);dispH=Math.max(1,canvas.clientHeight);canvas.width=Math.floor(dispW*dpr);canvas.height=Math.floor(dispH*dpr);chartCanvas.width=canvas.width;chartCanvas.height=canvas.height;profile.width=Math.floor(profile.clientWidth*dpr);profile.height=Math.floor(profile.clientHeight*dpr);queueDraw();drawProfile();}
+function drawProfile(){
+ const w=profile.clientWidth,h=profile.clientHeight;
+ pctx.setTransform(dpr,0,0,dpr,0,0);pctx.clearRect(0,0,w,h);
+ if(!hasAltitudes){pctx.fillStyle='#aebed1';pctx.font='12px system-ui';pctx.textAlign='center';pctx.fillText('אין נתוני גובה בקובץ',w/2,h/2);return;}
+ const max=ALT_MAX+Math.max(10,ALT_RANGE*.04),min=Math.min(0,ALT_MIN)-Math.max(5,ALT_RANGE*.02),range=Math.max(1,max-min),pad=8;
+ const X=t=>pad+(t-t0)/Math.max(1,duration)*(w-2*pad),Y=a=>h-pad-(a-min)/range*(h-2*pad);
+ pctx.lineWidth=1;pctx.strokeStyle='#365171';for(let i=1;i<=3;i++){let y=pad+(h-2*pad)*i/4;pctx.beginPath();pctx.moveTo(pad,y);pctx.lineTo(w-pad,y);pctx.stroke();}
+ let active=false;pctx.beginPath();for(const p of TRACK){if(!Number.isFinite(p.alt)){active=false;continue;}if(!active||p.segmentStart){pctx.moveTo(X(p.t),Y(p.alt));active=true;}else pctx.lineTo(X(p.t),Y(p.alt));}
+ pctx.lineWidth=2;pctx.strokeStyle='#60e4cf';pctx.stroke();
+ const a=currentState(at);if(Number.isFinite(a.alt)){pctx.fillStyle='#ffc277';pctx.beginPath();pctx.arc(X(at),Y(a.alt),4,0,Math.PI*2);pctx.fill();}
+ pctx.strokeStyle='#ffc27799';pctx.beginPath();pctx.moveTo(X(at),pad);pctx.lineTo(X(at),h-pad);pctx.stroke();
+}
+function togglePlay(){playing=!playing;$('play').textContent=playing?'⏸ השהה':'▶ נגן';}
+function setTime(t){at=Math.max(t0,Math.min(t1,t));if(follow){let p=currentState(at);center={lat:p.lat,lon:p.lon};}queueDraw();drawProfile();}
+function loop(ts){if(!lastFrame)lastFrame=ts;const delta=Math.min(120,ts-lastFrame);lastFrame=ts;if(playing){setTime(at+delta*speed);if(at>=t1){playing=false;$('play').textContent='▶ נגן';}}requestAnimationFrame(loop);}
+const sel=$('basemap'),chartSel=$('chart');sel.addEventListener('change',()=>{base=sel.value;baselineFallback=false;queueDraw();});chartSel.addEventListener('change',()=>{chartAutoOff=false;chart=chartSel.value;queueDraw();});$('chartOpacity').addEventListener('input',e=>{opacity=Number(e.target.value)/100;$('opacityValue').textContent=e.target.value+'%';queueDraw();});
+$('chartQuality').addEventListener('change',()=>{queueDraw();});
+function setMenu(name,open){
+ const panel=$(name+'Panel'),btn=$(name+'Toggle');
+ panel.hidden=!open;btn.setAttribute('aria-expanded',String(open));
+}
+function closeMenus(){setMenu('layers',false);setMenu('settings',false);}
+for(const name of ['layers','settings']){
+ $(name+'Toggle').addEventListener('click',()=>{
+   const open=$(name+'Panel').hidden;closeMenus();setMenu(name,open);
+ });
+}
+document.addEventListener('pointerdown',e=>{
+ if(!e.target.closest('.menuShell'))closeMenus();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenus();});
+for(const id of ['showPoints','showNames','showWholeTrack'])$(id).addEventListener('change',queueDraw);
+$('play').onclick=togglePlay;$('restart').onclick=()=>{playing=false;$('play').textContent='▶ נגן';setTime(t0);};$('speed').onchange=e=>{speed=Number(e.target.value);};$('timeline').oninput=e=>setTime(t0+Number(e.target.value)/1000*duration);
+$('follow').onchange=e=>{follow=e.target.checked;};$('fitTrack').onclick=fitTrack;$('zoomIn').onclick=()=>zoomAt(zoom+.8,dispW/2,dispH/2);$('zoomOut').onclick=()=>zoomAt(zoom-.8,dispW/2,dispH/2);
+const options=$('pointOptions');POINTS.forEach(p=>{let o=document.createElement('option');o.value=p.code;o.label=p.he;options.appendChild(o);});
+function findPoint(){const s=$('search').value.trim().toLocaleLowerCase('he-IL');if(!s)return;const p=POINTS.find(p=>p.code.toLowerCase()===s||p.he===s)||POINTS.find(p=>p.he.includes(s)||p.code.toLowerCase().includes(s));if(!p){$('findStatus').textContent='לא נמצאה נקודה.';return;}selected=p;center={lat:p.lat,lon:p.lng};zoom=Math.max(zoom,11);showInfo(p);$('findStatus').textContent=`נמצאה ${p.code} · ${p.he}`;queueDraw();}
+$('find').onclick=findPoint;$('search').addEventListener('keydown',e=>{if(e.key==='Enter')findPoint();});
+function showInfo(p){$('info').style.display='block';$('infoBody').innerHTML=`<b>${p.code}</b> — ${p.he}<div class="muted">${p.type} · ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</div>`;}
+$('closeInfo').onclick=()=>{$('info').style.display='none';selected=null;queueDraw();};
+canvas.addEventListener('wheel',e=>{e.preventDefault();const r=canvas.getBoundingClientRect();zoomAt(zoom+(e.deltaY<0?.6:-.6),e.clientX-r.left,e.clientY-r.top);},{passive:false});
+canvas.addEventListener('pointerdown',e=>{if(e.button!==0&&e.pointerType==='mouse')return;dragging=true;moved=false;dragPos={x:e.clientX,y:e.clientY};startCenter=merc(center.lat,center.lon,zoom);canvas.classList.add('dragging');canvas.setPointerCapture(e.pointerId);});
+canvas.addEventListener('pointermove',e=>{if(!dragging)return;const dx=e.clientX-dragPos.x,dy=e.clientY-dragPos.y;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;if(moved){center=unmerc(startCenter.x-dx,startCenter.y-dy,zoom);follow=false;$('follow').checked=false;queueDraw();}});
+canvas.addEventListener('pointerup',e=>{if(!dragging)return;dragging=false;canvas.classList.remove('dragging');if(!moved){let q=canvas.getBoundingClientRect(),x=e.clientX-q.left,y=e.clientY-q.top,near=null,dist=16;for(const p of POINTS){let pt=project(p.lat,p.lng),d=Math.hypot(x-pt.x,y-pt.y);if(d<dist){dist=d;near=p;}}if(near){selected=near;showInfo(near);queueDraw();}}});
+canvas.addEventListener('pointercancel',()=>{dragging=false;canvas.classList.remove('dragging');});
+profile.addEventListener('click',e=>{let r=profile.getBoundingClientRect(),f=Math.max(0,Math.min(1,(e.clientX-r.left-8)/(r.width-16)));setTime(t0+f*duration);});
+window.addEventListener('resize',resize);
+// When a raster provider is blocked, switch the basemap automatically, without touching the chart layer.
+setInterval(()=>{if(base==='esriTopo'&&!baselineFallback&&(failedCount.esriTopo||0)>=5&&(loadedCount.esriTopo||0)===0){baselineFallback=true;base='carto';sel.value='carto';$('findStatus').textContent='מפת Esri לא נטענה, עברתי אוטומטית למפת Carto.';queueDraw();}},2300);
+// Data importer — JSON recordings from NavAid and standard GPX track/route files.
+const fileInput=$('flightFile'), openFileBtn=$('openFile');
+function setImportError(message){const el=$('importError');el.textContent=message||'';el.hidden=!message;}
+function dateOfFlight(ms){return new Intl.DateTimeFormat('he-IL',{timeZone:'Asia/Jerusalem',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(ms));}
+function timeValue(v){
+ if(v===null||v===undefined||v==='')return null;
+ if(typeof v==='number'&&Number.isFinite(v))return v<1e11?v*1000:v;
+ if(typeof v==='string'&&/^\d{10,13}$/.test(v.trim())){const n=Number(v);return v.trim().length===10?n*1000:n;}
+ const ms=Date.parse(String(v));return Number.isFinite(ms)?ms:null;
+}
+function getFinite(v){if(v===null||v===undefined||v==='')return null;const x=Number(v);return Number.isFinite(x)?x:null;}
+function normalizeRaw(raw, name, format){
+ if(!Array.isArray(raw)||raw.length<2)throw new Error('לא נמצאו לפחות שתי נקודות מסלול בקובץ.');
+ if(raw.length>50000)throw new Error('הקובץ מכיל יותר מ־50,000 נקודות. יש לפצל או לצמצם את ההקלטה.');
+ const valid=[];
+ for(const q of raw){
+   const lat=getFinite(q.lat??q.latitude),lon=getFinite(q.lon??q.lng??q.longitude);
+   if(lat===null||lon===null||Math.abs(lat)>90||Math.abs(lon)>180)continue;
+   valid.push({lat,lon,alt:getFinite(q.alt??q.ele??q.elevation),acc:getFinite(q.acc??q.accuracy),t:timeValue(q.t??q.time??q.timestamp),segmentStart:!!q.segmentStart});
+ }
+ if(valid.length<2)throw new Error('לא נמצאו מספיק נקודות GPS תקינות (קו רוחב ואורך).');
+ const timesValid=valid.every(p=>Number.isFinite(p.t))&&valid.every((p,i)=>i===0||p.t>=valid[i-1].t);
+ const synthetic=!timesValid;
+ if(synthetic)valid.forEach((p,i)=>p.t=946684800000+i*5000);
+ // Preserve file order. Tie timestamps need a monotonically increasing time for smooth replay.
+ for(let i=1;i<valid.length;i++)if(valid[i].t<=valid[i-1].t)valid[i].t=valid[i-1].t+1;
+ valid[0].segmentStart=true;
+ let total=0;
+ for(let i=0;i<valid.length;i++){
+  const p=valid[i],prev=valid[i-1];
+  if(i===0||p.segmentStart){p.dist=total;p.gs=0;p.hdg=prev?.hdg||0;continue;}
+  const d=hav(prev.lat,prev.lon,p.lat,p.lon),dt=(p.t-prev.t)/1000;
+  total+=d;p.dist=total;p.gs=synthetic?0:(dt>.1?d/dt*1.943844:prev.gs||0);
+  const dl=(p.lon-prev.lon)*DEG;
+  const y=Math.sin(dl)*Math.cos(p.lat*DEG);
+  const x=Math.cos(prev.lat*DEG)*Math.sin(p.lat*DEG)-Math.sin(prev.lat*DEG)*Math.cos(p.lat*DEG)*Math.cos(dl);
+  p.hdg=(Math.atan2(y,x)/DEG+360)%360;
+ }
+ valid[0].hdg=valid[1].hdg;
+ if(valid.length>1&&!valid[1].segmentStart)valid[0].gs=valid[1].gs;
+ const altitudeCount=valid.filter(p=>Number.isFinite(p.alt)).length;
+ const accuracyCount=valid.filter(p=>Number.isFinite(p.acc)).length;
+ return {points:valid,title:name||'טיסה ללא שם',format,synthetic,altitudeCount,accuracyCount};
+}
+function parseJSONFile(text, filename){
+ let data;try{data=JSON.parse(text);}catch(e){throw new Error('מבנה JSON לא תקין.');}
+ const candidates=Array.isArray(data)?data:[data];
+ let record=candidates.find(x=>x&&Array.isArray(x.track))||null;
+ let raw=record?.track||(Array.isArray(data)&&data.every(x=>x&&typeof x==='object'&&('lat'in x||'latitude'in x))?data:null);
+ if(!raw&&data&&Array.isArray(data.points))raw=data.points;
+ if(!raw)throw new Error('לא נמצאה רשימת נקודות track בקובץ JSON.');
+ return normalizeRaw(raw,record?.name||data.name||filename.replace(/\.json$/i,''),'JSON');
+}
+function childNS(el,name){return Array.from(el.children||[]).find(c=>c.localName===name)||null;}
+function parseGPXFile(text,filename){
+ const xml=new DOMParser().parseFromString(text,'application/xml');
+ if(xml.querySelector('parsererror')||xml.documentElement?.localName!=='gpx')throw new Error('קובץ GPX אינו XML תקין או שאינו GPX.');
+ let raw=[];let title='';
+ const tracks=Array.from(xml.getElementsByTagName('*')).filter(e=>e.localName==='trk');
+ for(const trk of tracks){
+   if(!title)title=childNS(trk,'name')?.textContent?.trim()||'';
+   for(const seg of Array.from(trk.children).filter(e=>e.localName==='trkseg')){
+     const arr=Array.from(seg.children).filter(e=>e.localName==='trkpt');
+     arr.forEach((p,i)=>raw.push({lat:p.getAttribute('lat'),lon:p.getAttribute('lon'),alt:childNS(p,'ele')?.textContent??null,t:childNS(p,'time')?.textContent??null,segmentStart:i===0}));
+   }
+ }
+ // GPX may contain only <rte><rtept>...</rtept></rte>.
+ if(!raw.length){
+  const routes=Array.from(xml.getElementsByTagName('*')).filter(e=>e.localName==='rte');
+  for(const route of routes){
+   if(!title)title=childNS(route,'name')?.textContent?.trim()||'';
+   Array.from(route.children).filter(e=>e.localName==='rtept').forEach((p,i)=>raw.push({lat:p.getAttribute('lat'),lon:p.getAttribute('lon'),alt:childNS(p,'ele')?.textContent??null,t:childNS(p,'time')?.textContent??null,segmentStart:i===0}));
+  }
+ }
+ return normalizeRaw(raw,title||filename.replace(/\.gpx$/i,''),'GPX');
+}
+function applyFlight(data,displayName){
+ const first=data.points[0],last=data.points.at(-1);
+ TRACK=data.points;t0=first.t;t1=last.t;duration=Math.max(1,t1-t0);
+ let alts=TRACK.filter(p=>Number.isFinite(p.alt)).map(p=>p.alt);
+ hasAltitudes=alts.length>0;hasAccuracies=data.accuracyCount>0;hasRealTimes=!data.synthetic;
+ ALT_MIN=hasAltitudes?alts.reduce((a,b)=>Math.min(a,b),Infinity):0;ALT_MAX=hasAltitudes?alts.reduce((a,b)=>Math.max(a,b),-Infinity):1;ALT_RANGE=Math.max(1,ALT_MAX-ALT_MIN);
+ flightTitle=data.title;at=t0;playing=false;lastFrame=0;
+ const intersectsIsrael=TRACK.some(p=>p.lat>=28.3&&p.lat<=34.3&&p.lon>=33.75&&p.lon<=36.56);
+ if(!intersectsIsrael&&chart!=='none') {chart='none';chartAutoOff=true;chartSel.value='none';}
+ else if(intersectsIsrael&&chartAutoOff){chart='CVFR';chartAutoOff=false;chartSel.value='CVFR';}
+
+ $('play').textContent='▶ נגן';$('timeline').value='0';
+ $('pointCount').textContent=TRACK.length.toLocaleString('he-IL')+' נקודות GPS';
+ $('flightName').textContent=flightTitle;$('flightName').title=flightTitle;
+ $('mapFlightTitle').textContent=flightTitle;
+ $('flightDate').textContent=hasRealTimes?dateOfFlight(t0)+' · '+data.format+' · שעון ישראל':'זמן יחסי (ללא חותמות זמן) · '+data.format;
+ let info=TRACK.length.toLocaleString('he-IL')+' נקודות · '+(data.format||'קובץ')+' · '+durFormat(duration);
+ if(data.synthetic)info+=' · אין זמנים — הניגון מדומה';
+ if(!hasAltitudes)info+=' · ללא גבהים';
+ if(!intersectsIsrael)info+=' · מחוץ לישראל: ללא שכבת CVFR';
+ $('fileInfo').textContent=info;
+ $('minAlt').textContent=hasAltitudes?Math.round(ALT_MIN*3.28084).toLocaleString('en-US')+' ft':'—';
+ $('midAlt').textContent=hasAltitudes?Math.round(((ALT_MIN+ALT_MAX)/2)*3.28084).toLocaleString('en-US')+' ft':'—';
+ $('maxAlt').textContent=hasAltitudes?Math.round(ALT_MAX*3.28084).toLocaleString('en-US')+' ft':'—';
+ $('altLegendMessage').textContent=hasAltitudes?'גובהי GPS מהקובץ · צבעים יחסיים לטיסה':'בקובץ אין גובה — המסלול יופיע בצבע אחיד';
+ $('altBar').style.background=hasAltitudes?'':'#41d8c4';
+ follow=true;$('follow').checked=true;
+ selected=null;$('info').style.display='none';$('search').value='';$('findStatus').textContent='חיפוש לפי קוד באנגלית או שם בעברית';
+ setImportError('');fitTrack();setTime(t0);drawProfile();
+}
+async function importFile(file){
+ if(!file)return;
+ if(!/\.(json|gpx)$/i.test(file.name)){setImportError('פורמט לא נתמך. ניתן לבחור קובץ ‎.json או ‎.gpx בלבד.');return;}
+ if(file.size>35*1024*1024){setImportError('הקובץ גדול מ־35MB. נא לפצל את ההקלטה.');return;}
+ openFileBtn.disabled=true;openFileBtn.textContent='טוען…';setImportError('');
+ try{
+   const content=await file.text();
+   const data=/\.gpx$/i.test(file.name)?parseGPXFile(content,file.name):parseJSONFile(content,file.name);
+   applyFlight(data,file.name);
+ }catch(err){setImportError('לא ניתן לטעון את הקובץ: '+(err?.message||String(err)));}
+ finally{openFileBtn.disabled=false;openFileBtn.textContent='＋ פתח JSON / GPX';fileInput.value='';}
+}
+openFileBtn.addEventListener('click',()=>fileInput.click());
+fileInput.addEventListener('change',e=>importFile(e.target.files?.[0]));
+let dragDepth=0;
+document.addEventListener('dragenter',e=>{if(!e.dataTransfer?.types?.includes('Files'))return;e.preventDefault();dragDepth++;$('dropCover').hidden=false;});
+document.addEventListener('dragover',e=>{if(!e.dataTransfer?.types?.includes('Files'))return;e.preventDefault();e.dataTransfer.dropEffect='copy';});
+document.addEventListener('dragleave',e=>{e.preventDefault();dragDepth=Math.max(0,dragDepth-1);if(dragDepth===0)$('dropCover').hidden=true;});
+document.addEventListener('drop',e=>{e.preventDefault();dragDepth=0;$('dropCover').hidden=true;importFile(e.dataTransfer?.files?.[0]);});
+$('loadDemo').onclick=()=>{closeMenus();const test=normalizeRaw(SAMPLE_TRACK,'מסלול הדגמה סינתטי','JSON');applyFlight(test);};
+// Display a fictional route at startup. Actual flight files are loaded only from the user device.
+resize();applyFlight(normalizeRaw(SAMPLE_TRACK,'מסלול הדגמה סינתטי','JSON'));requestAnimationFrame(loop);
