@@ -1,0 +1,12 @@
+# Personal recorded flights: keep private even if you publish the source.
+*.gpx
+*.kml
+recordings/
+flights/
+private/
+Record_*.json
+record-*.json
+.DS_Store
+Thumbs.db
+node_modules/
+*.log
