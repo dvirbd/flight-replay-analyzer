@@ -1,6 +1,6 @@
 {
   "name": "flight-replay-analyzer",
-  "compatibility_date": "2026-10-24",
+  "compatibility_date": "2026-10-20",
   "assets": {
     "directory": "./dist"
   }
