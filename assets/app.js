@@ -1,4 +1,4 @@
-// Flight Replay Analyzer v1.2.0
+// Flight Replay Analyzer v1.2.1
 // Browser-only file processing. Map imagery is loaded from the selected external providers.
 // The bundled starter route is synthetic. Do not add private flight logs to the repository.
 
@@ -60,7 +60,7 @@ const EARTH=6371008.8, DEG=Math.PI/180;
 let t0=TRACK[0].t,t1=TRACK.at(-1).t,duration=t1-t0;
 let ALT_MIN=0,ALT_MAX=1,ALT_RANGE=1,hasAltitudes=true,hasAccuracies=true,hasRealTimes=true;
 let flightTitle="מסלול הדגמה סינתטי";
-let at=t0,playing=false,speed=60,follow=true,lastFrame=0;
+let at=t0,playing=false,speed=60,follow=false,lastFrame=0;
 let zoom=10,center={lat:32.78,lon:35.23};
 let dpr=1,dispW=1,dispH=1,selected=null,lastPos=null;
 let dragging=false,dragPos=null,startCenter=null,moved=false;
@@ -430,7 +430,7 @@ function applyFlight(data,displayName){
  $('maxAlt').textContent=hasAltitudes?Math.round(ALT_MAX*3.28084).toLocaleString('en-US')+' ft':'—';
  $('altLegendMessage').textContent=hasAltitudes?'גובהי GPS מהקובץ · צבעים יחסיים לטיסה':'בקובץ אין גובה — המסלול יופיע בצבע אחיד';
  $('altBar').style.background=hasAltitudes?'':'#41d8c4';
- follow=true;$('follow').checked=true;
+ // Keep the user's follow setting when importing a different recording.
  selected=null;$('info').style.display='none';$('search').value='';$('findStatus').textContent='חיפוש לפי קוד באנגלית או שם בעברית';
  setImportError('');fitTrack();setTime(t0);drawProfile();if(typeof window.navApplyFlight==='function')window.navApplyFlight();
 }

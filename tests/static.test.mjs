@@ -67,3 +67,12 @@ test('replay displays the active leg timing and auto-selects navigation plans', 
  assert.match(nav,/window\.navOnReplayTimeChange=/);
  assert.match(nav,/const combined=to\.i>from\.i\+1/);
 });
+
+test('initial viewing preferences hide names and disable camera follow', () => {
+  const html=read('index.html'),app=read('assets/app.js'),nav=read('assets/debrief.js');
+  assert.match(html, /<input id="showNames" type="checkbox">/);
+  assert.match(html, /<input id="follow" type="checkbox">/);
+  assert.match(app, /follow=false,lastFrame=0/);
+  assert.doesNotMatch(app, /follow=true;\\$\\('follow'\\)\\.checked=true/);
+  assert.match(nav, /if\\(j===activePlan && \\$\\('showNames'\\)\\.checked\\)/);
+});

@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.1 — First-open map defaults (2026-10-24)
+
+- Default to no airplane-following and hidden waypoint names at initial load.
+- Apply waypoint-name visibility consistently to the planned-route overlay as well as general reporting points.
+- Preserve the manually selected follow state when importing or reloading a flight within the page.
+
 ## v1.2.0 — Live leg timing in the player (2026-10-24)
 
 - Keep planned, actual and difference times of the currently replayed leg visible above the playback controls, even while the detailed leg drawer is closed.

@@ -402,7 +402,7 @@ function navDrawOverlay(){
    ctx.globalAlpha=j===activePlan?1:.7;
    ctx.beginPath();ctx.arc(q.x,q.y,j===activePlan?6:4,0,Math.PI*2);
    ctx.fillStyle=e?.status?.startsWith('outside')?'#8097a9':e?.t===null?'#fd8296':color;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#092239';ctx.stroke();
-   if(j===activePlan){ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.textBaseline='bottom';const label=w.name;
+   if(j===activePlan && $('showNames').checked){ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.textBaseline='bottom';const label=w.name;
     const width=Math.ceil(ctx.measureText(label).width)+10;ctx.fillStyle='rgba(10,28,46,.85)';ctx.fillRect(q.x-width/2,q.y-30,width,18);
     ctx.fillStyle='#fff';ctx.fillText(label,q.x,q.y-15);
    }

@@ -16,6 +16,7 @@ A **browser-only** aviation GPS replay and navigation-debrief application for Na
 - Departure/arrival airport exclusion **only** when the respective first/last waypoint is identified as an aerodrome (`ARP`) in the bundled point table. This does not model CTR boundaries.
 - Responsive side-by-side map and expandable leg cards; labels spread across the map at medium zoom.
 - CVFR aviation chart overlays and optional Esri/Carto base maps.
+- First-load defaults: **follow aircraft off** and **waypoint names off** (including planned-route labels). Both can be enabled manually; their state is maintained while changing recordings in the open page.
 
 ## Deployment to Cloudflare Workers
 
