@@ -213,3 +213,11 @@ hr{border:0;height:1px;background:var(--border);margin:12px 0}.notice{border:1px
  .replayProgress{grid-column:1/-1;grid-row:3}
 }
 @media(max-width:380px){.navLiveContext small{display:none}.navLiveMetric b{font-size:11px}.replayTransport #clock{font-size:12px}}
+
+/* Compact GPS timeline: yellow dashed seam marks each recording gap >=15 minutes. */
+.timelineShell{position:relative;min-width:0;direction:ltr}
+.replayProgress .timelineShell input[type=range]{width:100%;margin-top:8px;position:relative;z-index:1}
+.timelineCuts{position:absolute;inset:0;pointer-events:none;direction:ltr;z-index:2}
+.timelineCut{position:absolute;top:6px;transform:translateX(-50%);height:19px;width:11px;border-left:2px dashed #ffd18c;border-right:2px dashed #ffd18c;background:#14283c99;filter:drop-shadow(0 0 1px #0a1928)}
+.gapSummary{display:block;text-align:left;direction:rtl;color:#ffcf87;font-size:10px;line-height:1.2;margin-top:2px}
+.gapSummary[hidden]{display:none}

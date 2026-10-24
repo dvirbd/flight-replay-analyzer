@@ -12,6 +12,7 @@ jobs:
           node-version: '22'
       - name: Check JavaScript syntax
         run: |
+          node --check assets/time-axis.js
           node --check assets/app.js
           node --check assets/cvfr-points.js
       - name: Check static distribution and privacy

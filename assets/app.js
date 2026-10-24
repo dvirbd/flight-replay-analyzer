@@ -1,4 +1,4 @@
-// Flight Replay Analyzer v1.2.1
+// Flight Replay Analyzer v1.3.0
 // Browser-only file processing. Map imagery is loaded from the selected external providers.
 // The bundled starter route is synthetic. Do not add private flight logs to the repository.
 
@@ -58,6 +58,7 @@ const canvas=$('map'),ctx=canvas.getContext('2d'),profile=$('profile'),pctx=prof
 const chartCanvas=document.createElement('canvas'),chartCtx=chartCanvas.getContext('2d');
 const EARTH=6371008.8, DEG=Math.PI/180;
 let t0=TRACK[0].t,t1=TRACK.at(-1).t,duration=t1-t0;
+let replayAxis=FlightTimeAxis.createTimeAxis(TRACK);
 let ALT_MIN=0,ALT_MAX=1,ALT_RANGE=1,hasAltitudes=true,hasAccuracies=true,hasRealTimes=true;
 let flightTitle="מסלול הדגמה סינתטי";
 let at=t0,playing=false,speed=60,follow=false,lastFrame=0;
@@ -104,7 +105,7 @@ function findSegment(ms){let lo=0,hi=TRACK.length-1;while(lo<hi){let m=(lo+hi+1)
 function currentState(ms){
  let i=findSegment(ms),a=TRACK[i],b=TRACK[Math.min(i+1,TRACK.length-1)];
  // GPX may hold more than one track segment: do not invent motion across the gap.
- if(b.segmentStart && ms<b.t) return {...a,i,gs:0};
+ if((b.segmentStart || replayAxis.isCut(a.t,b.t)) && ms<b.t) return {...a,i,gs:0};
  const f=b.t>a.t?clamp((ms-a.t)/(b.t-a.t),0,1):0;
  let angleDiff=((b.hdg-a.hdg+540)%360)-180;
  const aAlt=Number.isFinite(a.alt)?a.alt:null,bAlt=Number.isFinite(b.alt)?b.alt:null;
@@ -185,17 +186,17 @@ function drawRoute(pos){
  ctx.lineJoin='round';ctx.lineCap='round';
  if(whole){
   ctx.beginPath();let started=false;
-  for(let i=0;i<TRACK.length;i++){const a=TRACK[i],p=project(a.lat,a.lon);if(!started||a.segmentStart){ctx.moveTo(p.x,p.y);started=true;}else ctx.lineTo(p.x,p.y);}
+  for(let i=0;i<TRACK.length;i++){const a=TRACK[i],p=project(a.lat,a.lon);if(!started||a.segmentStart||(i>0&&replayAxis.isCut(TRACK[i-1].t,a.t))){ctx.moveTo(p.x,p.y);started=true;}else ctx.lineTo(p.x,p.y);}
   ctx.strokeStyle='rgba(255,183,107,.34)';ctx.lineWidth=3;ctx.stroke();
  }
  const lastIndex=findSegment(at),flown=TRACK.slice(0,lastIndex+1);
- if(flown.length && at>flown.at(-1).t && lastIndex<TRACK.length-1 && !TRACK[lastIndex+1].segmentStart) flown.push({...pos,t:at});
+ if(flown.length && at>flown.at(-1).t && lastIndex<TRACK.length-1 && !TRACK[lastIndex+1].segmentStart && !replayAxis.isCut(TRACK[lastIndex].t,TRACK[lastIndex+1].t)) flown.push({...pos,t:at});
  if(flown.length>=2){
    ctx.beginPath();let started=false;
-   for(const p of flown){const pt=project(p.lat,p.lon);if(!started||p.segmentStart){ctx.moveTo(pt.x,pt.y);started=true;}else ctx.lineTo(pt.x,pt.y);}
+   for(let i=0;i<flown.length;i++){const p=flown[i],pt=project(p.lat,p.lon);if(!started||p.segmentStart||(i>0&&replayAxis.isCut(flown[i-1].t,p.t))){ctx.moveTo(pt.x,pt.y);started=true;}else ctx.lineTo(pt.x,pt.y);}
    ctx.strokeStyle='rgba(2,18,28,.72)';ctx.lineWidth=6.6;ctx.stroke();
    for(let j=1;j<flown.length;j++){
-     const a=flown[j-1],b=flown[j];if(b.segmentStart)continue;
+     const a=flown[j-1],b=flown[j];if(b.segmentStart||replayAxis.isCut(a.t,b.t))continue;
      const pa=project(a.lat,a.lon),pb=project(b.lat,b.lon);
      ctx.beginPath();ctx.moveTo(pa.x,pa.y);ctx.lineTo(pb.x,pb.y);
      const alt=(Number.isFinite(a.alt)&&Number.isFinite(b.alt))?(a.alt+b.alt)/2:null;
@@ -265,7 +266,7 @@ function drawPoints(pos){
 }
 function draw(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,dispW,dispH);drawOfflineGrid();tileLayer(base,1);drawChartHQ();
  const pos=currentState(at);lastPos=pos;drawPoints(pos);drawRoute(pos);if(typeof window.navDrawOverlay==='function')window.navDrawOverlay();
- $('clock').textContent=hasRealTimes?formatTime(at):durFormat(at-t0);$('elapsed').textContent=durFormat(at-t0)+' / '+durFormat(duration);$('timeline').value=Math.round((at-t0)/Math.max(1,duration)*1000);
+ $('clock').textContent=hasRealTimes?formatTime(at):durFormat(at-t0);$('elapsed').textContent=durFormat(replayAxis.rawToAxis(at))+' / '+durFormat(replayAxis.total);$('timeline').value=Math.round(replayAxis.progressAtRaw(at)*1000);
  $('gs').textContent=hasRealTimes&&Number.isFinite(pos.gs)?Math.round(pos.gs):'—';$('alt').textContent=Number.isFinite(pos.alt)?Math.round(pos.alt*3.28084).toLocaleString('en-US'):'—';$('acc').textContent=Number.isFinite(pos.acc)?Math.round(pos.acc):'—';$('dist').textContent=(pos.dist/1852).toFixed(1);
  const st=$('mapStatus'),ls=$('loadStatus'),chartLoad=loadedCount[chart]||0,baseLoad=loadedCount[base]||0,chartErr=failedCount[chart]||0,baseErr=failedCount[base]||0;
  const primary=base==='none'?'רקע: ללא (רשת קואורדינטות)':baseLoad?'רקע: '+sources[base].label+' ✓':baseErr>=3?'רקע: חיבור נכשל':'רקע: טוען';
@@ -285,16 +286,18 @@ function drawProfile(){
  pctx.setTransform(dpr,0,0,dpr,0,0);pctx.clearRect(0,0,w,h);
  if(!hasAltitudes){pctx.fillStyle='#aebed1';pctx.font='12px system-ui';pctx.textAlign='center';pctx.fillText('אין נתוני גובה בקובץ',w/2,h/2);return;}
  const max=ALT_MAX+Math.max(10,ALT_RANGE*.04),min=Math.min(0,ALT_MIN)-Math.max(5,ALT_RANGE*.02),range=Math.max(1,max-min),pad=8;
- const X=t=>pad+(t-t0)/Math.max(1,duration)*(w-2*pad),Y=a=>h-pad-(a-min)/range*(h-2*pad);
+ const X=t=>pad+replayAxis.progressAtRaw(t)*(w-2*pad),Y=a=>h-pad-(a-min)/range*(h-2*pad);
  pctx.lineWidth=1;pctx.strokeStyle='#365171';for(let i=1;i<=3;i++){let y=pad+(h-2*pad)*i/4;pctx.beginPath();pctx.moveTo(pad,y);pctx.lineTo(w-pad,y);pctx.stroke();}
- let active=false;pctx.beginPath();for(const p of TRACK){if(!Number.isFinite(p.alt)){active=false;continue;}if(!active||p.segmentStart){pctx.moveTo(X(p.t),Y(p.alt));active=true;}else pctx.lineTo(X(p.t),Y(p.alt));}
+ let active=false;pctx.beginPath();for(let i=0;i<TRACK.length;i++){const p=TRACK[i];if(!Number.isFinite(p.alt)){active=false;continue;}if(!active||p.segmentStart||(i>0&&replayAxis.isCut(TRACK[i-1].t,p.t))){pctx.moveTo(X(p.t),Y(p.alt));active=true;}else pctx.lineTo(X(p.t),Y(p.alt));}
  pctx.lineWidth=2;pctx.strokeStyle='#60e4cf';pctx.stroke();
+ // Dashed separators in the height profile are aligned with the timeline cuts.
+ for(const cut of replayAxis.cuts){const x=X(cut.start);pctx.strokeStyle='#ffca78';pctx.lineWidth=2;pctx.setLineDash([3,3]);pctx.beginPath();pctx.moveTo(x,pad);pctx.lineTo(x,h-pad);pctx.stroke();pctx.setLineDash([]);}
  const a=currentState(at);if(Number.isFinite(a.alt)){pctx.fillStyle='#ffc277';pctx.beginPath();pctx.arc(X(at),Y(a.alt),4,0,Math.PI*2);pctx.fill();}
  pctx.strokeStyle='#ffc27799';pctx.beginPath();pctx.moveTo(X(at),pad);pctx.lineTo(X(at),h-pad);pctx.stroke();
 }
 function togglePlay(){playing=!playing;$('play').textContent=playing?'⏸ השהה':'▶ נגן';}
 function setTime(t){at=Math.max(t0,Math.min(t1,t));if(follow){let p=currentState(at);center={lat:p.lat,lon:p.lon};}if(typeof window.navOnReplayTimeChange==='function')window.navOnReplayTimeChange(at);queueDraw();drawProfile();}
-function loop(ts){if(!lastFrame)lastFrame=ts;const delta=Math.min(120,ts-lastFrame);lastFrame=ts;if(playing){setTime(at+delta*speed);if(at>=t1){playing=false;$('play').textContent='▶ נגן';}}requestAnimationFrame(loop);}
+function loop(ts){if(!lastFrame)lastFrame=ts;const delta=Math.min(120,ts-lastFrame);lastFrame=ts;if(playing){setTime(replayAxis.axisToRaw(replayAxis.rawToAxis(at)+delta*speed));if(at>=t1){playing=false;$('play').textContent='▶ נגן';}}requestAnimationFrame(loop);}
 const sel=$('basemap'),chartSel=$('chart');sel.addEventListener('change',()=>{base=sel.value;baselineFallback=false;queueDraw();});chartSel.addEventListener('change',()=>{chartAutoOff=false;chart=chartSel.value;queueDraw();});$('chartOpacity').addEventListener('input',e=>{opacity=Number(e.target.value)/100;$('opacityValue').textContent=e.target.value+'%';queueDraw();});
 $('chartQuality').addEventListener('change',()=>{queueDraw();});
 function setMenu(name,open){
@@ -312,7 +315,7 @@ document.addEventListener('pointerdown',e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenus();});
 for(const id of ['showPoints','showNames','showWholeTrack'])$(id).addEventListener('change',queueDraw);
-$('play').onclick=togglePlay;$('restart').onclick=()=>{playing=false;$('play').textContent='▶ נגן';setTime(t0);};$('speed').onchange=e=>{speed=Number(e.target.value);};$('timeline').oninput=e=>setTime(t0+Number(e.target.value)/1000*duration);
+$('play').onclick=togglePlay;$('restart').onclick=()=>{playing=false;$('play').textContent='▶ נגן';setTime(t0);};$('speed').onchange=e=>{speed=Number(e.target.value);};$('timeline').oninput=e=>setTime(replayAxis.rawAtProgress(Number(e.target.value)/1000));
 $('follow').onchange=e=>{follow=e.target.checked;};$('fitTrack').onclick=fitTrack;$('zoomIn').onclick=()=>zoomAt(zoom+.8,dispW/2,dispH/2);$('zoomOut').onclick=()=>zoomAt(zoom-.8,dispW/2,dispH/2);
 const options=$('pointOptions');POINTS.forEach(p=>{let o=document.createElement('option');o.value=p.code;o.label=p.he;options.appendChild(o);});
 function findPoint(){const s=$('search').value.trim().toLocaleLowerCase('he-IL');if(!s)return;const p=POINTS.find(p=>p.code.toLowerCase()===s||p.he===s)||POINTS.find(p=>p.he.includes(s)||p.code.toLowerCase().includes(s));if(!p){$('findStatus').textContent='לא נמצאה נקודה.';return;}selected=p;center={lat:p.lat,lon:p.lng};zoom=Math.max(zoom,11);showInfo(p);$('findStatus').textContent=`נמצאה ${p.code} · ${p.he}`;queueDraw();}
@@ -324,13 +327,25 @@ canvas.addEventListener('pointerdown',e=>{if(e.button!==0&&e.pointerType==='mous
 canvas.addEventListener('pointermove',e=>{if(!dragging)return;const dx=e.clientX-dragPos.x,dy=e.clientY-dragPos.y;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;if(moved){center=unmerc(startCenter.x-dx,startCenter.y-dy,zoom);follow=false;$('follow').checked=false;queueDraw();}});
 canvas.addEventListener('pointerup',e=>{if(!dragging)return;dragging=false;canvas.classList.remove('dragging');if(!moved){let q=canvas.getBoundingClientRect(),x=e.clientX-q.left,y=e.clientY-q.top,near=null,dist=16;for(const p of POINTS){let pt=project(p.lat,p.lng),d=Math.hypot(x-pt.x,y-pt.y);if(d<dist){dist=d;near=p;}}if(near){selected=near;showInfo(near);queueDraw();}}});
 canvas.addEventListener('pointercancel',()=>{dragging=false;canvas.classList.remove('dragging');});
-profile.addEventListener('click',e=>{let r=profile.getBoundingClientRect(),f=Math.max(0,Math.min(1,(e.clientX-r.left-8)/(r.width-16)));setTime(t0+f*duration);});
+profile.addEventListener('click',e=>{let r=profile.getBoundingClientRect(),f=Math.max(0,Math.min(1,(e.clientX-r.left-8)/(r.width-16)));setTime(replayAxis.rawAtProgress(f));});
 window.addEventListener('resize',resize);
 // When a raster provider is blocked, switch the basemap automatically, without touching the chart layer.
 setInterval(()=>{if(base==='esriTopo'&&!baselineFallback&&(failedCount.esriTopo||0)>=5&&(loadedCount.esriTopo||0)===0){baselineFallback=true;base='carto';sel.value='carto';$('findStatus').textContent='מפת Esri לא נטענה, עברתי אוטומטית למפת Carto.';queueDraw();}},2300);
 // Data importer — JSON recordings from NavAid and standard GPX track/route files.
 const fileInput=$('flightFile'), openFileBtn=$('openFile');
 function setImportError(message){const el=$('importError');el.textContent=message||'';el.hidden=!message;}
+function renderReplayCuts(){
+ const marks=$('timelineCuts');marks.replaceChildren();
+ const count=replayAxis.cuts.length;
+ $('gapSummary').textContent=count?`⫶ ${count===1?'הפסקה קוצרה':count+' הפסקות קוצרו'} · ${durFormat(replayAxis.skippedMs)} הוסרו מהניגון`:'';
+ $('gapSummary').hidden=!count;
+ $('timeline').title=count?'הסליידר מדלג על הפסקות של 15 דקות ומעלה. זמני הניווט נשארים מקוריים.':'ציר זמן של הקלטת GPS';
+ for(const cut of replayAxis.cuts){
+  const mark=document.createElement('span');mark.className='timelineCut';
+  mark.style.left=`calc(8px + (100% - 16px) * ${cut.axisAt/replayAxis.visibleDuration})`;
+  mark.setAttribute('aria-hidden','true');marks.appendChild(mark);
+ }
+}
 function dateOfFlight(ms){return new Intl.DateTimeFormat('he-IL',{timeZone:'Asia/Jerusalem',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(ms));}
 function timeValue(v){
  if(v===null||v===undefined||v==='')return null;
@@ -406,7 +421,7 @@ function parseGPXFile(text,filename){
 }
 function applyFlight(data,displayName){
  const first=data.points[0],last=data.points.at(-1);
- TRACK=data.points;t0=first.t;t1=last.t;duration=Math.max(1,t1-t0);
+ TRACK=data.points;t0=first.t;t1=last.t;duration=Math.max(1,t1-t0);replayAxis=FlightTimeAxis.createTimeAxis(TRACK);renderReplayCuts();
  let alts=TRACK.filter(p=>Number.isFinite(p.alt)).map(p=>p.alt);
  hasAltitudes=alts.length>0;hasAccuracies=data.accuracyCount>0;hasRealTimes=!data.synthetic;
  ALT_MIN=hasAltitudes?alts.reduce((a,b)=>Math.min(a,b),Infinity):0;ALT_MAX=hasAltitudes?alts.reduce((a,b)=>Math.max(a,b),-Infinity):1;ALT_RANGE=Math.max(1,ALT_MAX-ALT_MIN);
@@ -420,7 +435,7 @@ function applyFlight(data,displayName){
  $('flightName').textContent=flightTitle;$('flightName').title=flightTitle;
  $('mapFlightTitle').textContent=flightTitle;
  $('flightDate').textContent=hasRealTimes?dateOfFlight(t0)+' · '+data.format+' · שעון ישראל':'זמן יחסי (ללא חותמות זמן) · '+data.format;
- let info=TRACK.length.toLocaleString('he-IL')+' נקודות · '+(data.format||'קובץ')+' · '+durFormat(duration);
+ let info=TRACK.length.toLocaleString('he-IL')+' נקודות · '+(data.format||'קובץ')+' · '+durFormat(duration);if(replayAxis.cuts.length)info+=' · ניגון נטו '+durFormat(replayAxis.total)+' (הפסקות מקוצרות)';
  if(data.synthetic)info+=' · אין זמנים — הניגון מדומה';
  if(!hasAltitudes)info+=' · ללא גבהים';
  if(!intersectsIsrael)info+=' · מחוץ לישראל: ללא שכבת CVFR';
@@ -430,7 +445,7 @@ function applyFlight(data,displayName){
  $('maxAlt').textContent=hasAltitudes?Math.round(ALT_MAX*3.28084).toLocaleString('en-US')+' ft':'—';
  $('altLegendMessage').textContent=hasAltitudes?'גובהי GPS מהקובץ · צבעים יחסיים לטיסה':'בקובץ אין גובה — המסלול יופיע בצבע אחיד';
  $('altBar').style.background=hasAltitudes?'':'#41d8c4';
- // Keep the user's follow setting when importing a different recording.
+ // Preserve the viewer's follow preference when a different flight is loaded.
  selected=null;$('info').style.display='none';$('search').value='';$('findStatus').textContent='חיפוש לפי קוד באנגלית או שם בעברית';
  setImportError('');fitTrack();setTime(t0);drawProfile();if(typeof window.navApplyFlight==='function')window.navApplyFlight();
 }

@@ -60,7 +60,7 @@ function crossingCandidates(plan,i,minTime){
  const results=[];
  for(let k=1;k<TRACK.length;k++){
   const a=TRACK[k-1],b=TRACK[k];
-  if(b.segmentStart||b.t<minTime||a.t===b.t)continue;
+  if(b.segmentStart||b.t-a.t>=FlightTimeAxis.DEFAULT_THRESHOLD_MS||b.t<minTime||a.t===b.t)continue;
   const pa=posXY(a.lat,a.lon,wp),pb=posXY(b.lat,b.lon,wp);
   const before=dot(pa,axis),after=dot(pb,axis);
   if(before>=0||after<0)continue; // forward crossing of the abeam line
@@ -81,7 +81,7 @@ function closestApproachCandidates(plan,i,minTime){
  const wp=plan.wps[i],radius=1.35;
  const visits=[];
  for(let k=1;k<TRACK.length;k++){
-  const a=TRACK[k-1],b=TRACK[k];if(b.segmentStart||b.t<minTime)continue;
+  const a=TRACK[k-1],b=TRACK[k];if(b.segmentStart||b.t-a.t>=FlightTimeAxis.DEFAULT_THRESHOLD_MS||b.t<minTime)continue;
   const pa=posXY(a.lat,a.lon,wp),pb=posXY(b.lat,b.lon,wp);
   const v={x:pb.x-pa.x,y:pb.y-pa.y},den=dot(v,v);
   const f=den>0?Math.max(0,Math.min(1,-dot(pa,v)/den)):0;
@@ -113,8 +113,7 @@ function sharedBoundaryCandidates(plan,i,previousEnd){
   const nearAgain=closestApproachCandidates(plan,i,after).filter(c=>c.t>after+1000);
   if(crossAgain.length||nearAgain.length){
    // A real abeam crossing wins over proximity-only evidence; the global
-   // navigation matcher then picks the candidate consistent with later legs.
-   return [...crossAgain,...nearAgain];
+   // navigation matcher then picks the candidate consistent with later legs.   return [...crossAgain,...nearAgain];
   }
  }
  // Stationary samples or a break in recorded timestamps imply a stop. If
@@ -212,7 +211,7 @@ function autoMatch(plan,minTime,previousPlan){
 }
 function windowStats(from,to,a,b){
  if(!Number.isFinite(from)||!Number.isFinite(to)||to<=from)return null;
- if(TRACK.some(p=>p.segmentStart&&p.t>from&&p.t<to))return null;
+ if(TRACK.some((p,i)=>(p.segmentStart||(i>0&&p.t-TRACK[i-1].t>=FlightTimeAxis.DEFAULT_THRESHOLD_MS))&&p.t>from&&TRACK[i-1]?.t<to))return null;
  const vals=[],alt=[],distances=[];
  const head=localState(from),tail=localState(to);
  const states=[head,...TRACK.filter(p=>p.t>from&&p.t<to&&!p.segmentStart).map(p=>({lat:p.lat,lng:p.lon,alt:p.alt,t:p.t})),tail];

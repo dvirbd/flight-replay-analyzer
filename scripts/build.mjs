@@ -6,6 +6,7 @@ const siteFiles = [
   'index.html',
   'assets/styles.css',
   'assets/cvfr-points.js',
+  'assets/time-axis.js',
   'assets/app.js',
   'assets/debrief.js',
 ];

@@ -10,14 +10,13 @@ A **browser-only** aviation GPS replay and navigation-debrief application for Na
 - Play/scrub recordings in a bottom dock, with a **left-to-right** timeline and altitude profile.
 - **Live leg timing in the player**: the currently replayed plan and leg, planned duration, full actual duration, and difference remain visible without opening the leg-detail drawer. Moving the timeline switches automatically between navigation plans (including scrubbing backwards); gaps outside plans show no active leg.
 - Load **multiple NavAid navigation plan JSON files for one recording**. Each plan has its own leg and cumulative clock.
-- When a waypoint ends an incoming plan and begins an outgoing plan, a later second passage is recognized after a ground stop; stationary time is excluded. Continuous in-flight turns may share one passage. Ambiguous departures require manual passage correction.
 - Plan-versus-actual leg and cumulative time comparisons using each leg's `flightSpeed`, without wind/TAS correction in the planning calculation.
 - Planned GPS track overlay, waypoint passage detection (abeam/closest approach), estimated passage quality, and manual time/skip/reset controls.
+- When a waypoint closes one plan and opens the next, the analyzer detects a **second passage after a landing/stop** instead of starting the next navigation at the inbound passage. Continuous in-flight turns may share a boundary; uncertain restarts require manual confirmation.
 - Planned leg altitude vs **GPS altitude** only; displayed for debrief, **not** as evidence of a regulatory altitude deviation.
 - Departure/arrival airport exclusion **only** when the respective first/last waypoint is identified as an aerodrome (`ARP`) in the bundled point table. This does not model CTR boundaries.
 - Responsive side-by-side map and expandable leg cards; labels spread across the map at medium zoom.
 - CVFR aviation chart overlays and optional Esri/Carto base maps.
-- First-load defaults: **follow aircraft off** and **waypoint names off** (including planned-route labels). Both can be enabled manually; their state is maintained while changing recordings in the open page.
 
 ## Deployment to Cloudflare Workers
 
@@ -34,7 +33,11 @@ Cloudflare Workers settings for the connected GitHub repository:
 
 `wrangler.jsonc` points Worker static assets to `./dist`; the build script copies the **five runtime files only**, including `assets/debrief.js`.
 
-To test locally: `python3 -m http.server 8000`, then visit http://localhost:8000/ . Running `node scripts/build.mjs` creates `dist/` for a deployment preview. Check with `node --test tests/static.test.mjs`.
+To test locally: `python3 -m http.server 8000`, then visit http://localhost:8000/ . Running `node scripts/build.mjs` creates `dist/` for a deployment preview. Check with `node --test tests/*.test.mjs`.
+
+## Recording pauses and playback
+
+The replay slider uses an **active-GPS timeline**. A gap of **15 minutes or more between adjacent GPS samples** is automatically cut from the slider and marked with a dashed yellow break. The altitude profile uses the same compressed axis. Replay jumps to the next recorded sample without inventing positions during a stopped recorder. **Real GPS timestamps and navigation leg/cumulative timing are never changed.** Shorter gaps retain their real duration.
 
 ## Privacy and accuracy
 

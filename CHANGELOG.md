@@ -1,18 +1,20 @@
 # Changelog
 
-## v1.2.2 — Repeated waypoint after a stop (2026-10-24)
+## v1.3.0 — Compressed GPS playback timeline (2026-10-24)
 
-- Find a second passage of a waypoint after landing or a ground stop instead of recycling the inbound passage as the start of a new navigation.
-- Preserve seamless in-flight route transitions; exclude parked time from subsequent navigation timings.
-- Where the second passage cannot be determined, request manual correction rather than report a multi-hour leg.
-- Add shared-waypoint stop/regression tests to GitHub Actions.
+- Automatically remove GPS sample gaps of **15 minutes or longer** from playback and slider time.
+- Indicate each removed pause with a dashed marker on the timeline and GPS altitude profile, plus an accessible pause summary.
+- Seek/scrub and playback jump directly from the last recorded position before a pause to the first position after it.
+- Preserve raw GPS timestamps and use them unchanged for navigation-leg and cumulative timing.
+- Avoid inventing interpolated GPS motion, connecting track lines, or waypoint crossings across a large recording gap.
 
 
-## v1.2.1 — First-open map defaults (2026-10-24)
+## v1.2.2 — Shared waypoint after a ground stop (2026-10-24)
 
-- Default to no airplane-following and hidden waypoint names at initial load.
-- Apply waypoint-name visibility consistently to the planned-route overlay as well as general reporting points.
-- Preserve the manually selected follow state when importing or reloading a flight within the page.
+- Fix reusing the inbound passage time as the start of an outbound navigation after landing and a prolonged stop.
+- Seek a distinct departure-side revisit after leaving the waypoint area, and preserve continuous airborne turns without stop.
+- If a new passage cannot be identified after a stop, mark the start as unconfirmed for manual correction rather than including ground time.
+- Add regression tests for two-hour stops, seamless turns, and stops after the next waypoint.
 
 ## v1.2.0 — Live leg timing in the player (2026-10-24)
 
