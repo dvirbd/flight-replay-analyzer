@@ -82,3 +82,108 @@ hr{border:0;height:1px;background:var(--border);margin:12px 0}.notice{border:1px
 .dropCover{z-index:35;position:absolute;inset:10px;display:grid;place-items:center;pointer-events:none;background:#0a2039e8;border:3px dashed #73d9c4;border-radius:18px;color:#e6fffa;text-align:center;font-size:20px}
 .dropCover div{max-width:90%;padding:25px}
 @media(max-width:720px){.importPanel button.primary{font-size:11px;padding:7px 8px}.dropCover{font-size:17px}}
+
+/* Navigation debrief (local prototype). */
+.navPanel{background:linear-gradient(165deg,#1a3347,#10263c);border-color:#50768b}
+.navPanel h2{margin:0;font-size:14px}
+.navImportBtn{font-size:11px;padding:6px 8px}
+.navPanel select{min-width:0;flex:1;font-size:12px}
+.navPanel .row .primary{width:100%;font-size:12px}
+.navPanel #navNow{background:#10283d;border-radius:7px;padding:8px;margin-top:9px;line-height:1.6}
+.navSummary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}
+.navMetric{background:#0c2139;border:1px solid #33536b;border-radius:8px;padding:9px;display:flex;gap:5px;flex-direction:column}
+.navMetric span{color:#aec3d1;font-size:11px}
+.navMetric b{font-size:16px;letter-spacing:.2px;font-variant-numeric:tabular-nums;text-align:right}
+.navDrawer[hidden]{display:none!important}
+.navDrawer{position:absolute;z-index:22;left:14px;right:14px;bottom:69px;max-height:min(73vh,760px);overflow:hidden;background:rgba(9,25,43,.985);border:1px solid #5687a4;border-radius:14px;box-shadow:0 15px 60px #000c;direction:rtl;display:flex;flex-direction:column}
+.navDrawerHead{padding:14px 17px;display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid #35536e}
+.navDrawerHead h2{font-size:18px;margin:0 0 3px}
+.navDrawerHead button{background:#214360}
+#navDrawerBody{min-height:0;overflow-y:auto}
+.navDrawerFoot{font-size:10px;color:#a5bbcf;padding:8px 15px;line-height:1.5;border-top:1px solid #29435c}
+.navTip{padding:10px 15px;color:#b6d6e3;font-size:12px;line-height:1.5}
+.navTableScroll{overflow-x:auto;max-width:100%;scrollbar-color:#547892 transparent}
+.navTable{width:100%;min-width:1500px;border-collapse:collapse;font-size:12px;text-align:right}
+.navTable td,.navTable th{border-top:1px solid #243d54;padding:9px 9px;vertical-align:middle;white-space:nowrap}
+.navTable th{background:#20364f;position:sticky;top:0;color:#d4e7f2;z-index:2}
+.navTable td:first-child{position:sticky;right:0;z-index:1;background:#10263d;min-width:155px;max-width:260px;white-space:normal;box-shadow:-2px 0 6px #08121f44}
+.navTable .uncertainRow{background:#483b2240}
+.navMinor{font-size:10px;color:#a7bacb;margin-top:3px}
+.navMerged{font-size:10px;color:#ffe5b3;line-height:1.5;margin-top:4px;white-space:normal;max-width:250px}
+.navState{padding:4px 7px;border-radius:7px;font-size:11px;background:#263c55;white-space:nowrap}
+.navState.ok{color:#a3ebda;background:#1b453d}.navState.warn{color:#ffd9a1;background:#523c20}.navState.skip{color:#ffa8b1;background:#572b38}.navState.manual{color:#b6d5ff;background:#273e66}
+.navRowActions{display:flex;gap:4px}.navRowActions button{font-size:10px;padding:5px 6px}
+.navTime{background:transparent;border:0;border-bottom:1px dashed #82cddd;padding:1px;color:#a0f0e5;text-decoration:none}
+.navNote{padding:9px 15px 16px;max-width:1000px;font-size:12px;line-height:1.65;color:#b3c7d6}
+@media(max-width:720px){.navDrawer{left:6px;right:6px;bottom:7px;max-height:82dvh;border-radius:10px}.navDrawerHead h2{font-size:14px}.navDrawerFoot{font-size:9px}.navDrawerHead{padding:9px}.navTip{font-size:11px}}
+@media(max-width:720px){.navDrawer{position:fixed;inset:8px;max-height:none;height:auto;z-index:99}}
+
+
+.navState.outside{color:#c4d3dc;background:#314557}
+
+/* UX update: replay controls stay anchored at the bottom. */
+.shell{height:calc(100dvh - 96px)}
+.replayDock{height:96px;display:grid;grid-template-columns:190px minmax(210px,1fr) auto;align-items:center;gap:22px;padding:10px 19px;border-top:1px solid #34546e;background:linear-gradient(100deg,#12243d,#0c1d32);direction:rtl;box-shadow:0 -5px 22px #0007}
+.replayIdentity{display:flex;flex-direction:column;gap:4px;min-width:0}.replayIdentity strong{font-size:15px}.replayIdentity .muted{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.replayProgress{min-width:0}.replayProgress input[type=range]{display:block;margin-top:8px;direction:ltr}.replayProgress .row{max-width:100%}
+.replayTransport{display:flex;align-items:center;gap:8px;white-space:nowrap;direction:rtl}.replayTransport select{width:75px;flex:none}.replayTransport #clock{font-size:23px;font-variant-numeric:tabular-nums;min-width:103px;text-align:center}.replayTransport .check{margin:0;white-space:nowrap}
+.replayTransport #play{min-width:78px}
+/* Map and debrief remain visible side by side. The canvas size is recomputed on open/close. */
+.view.is-split #map{width:calc(100% - min(525px,47%));height:100%;}
+.view.is-split .navDrawer{left:auto;right:0;top:0;bottom:0;width:min(525px,47%);height:100%;max-height:none;border-radius:12px 0 0 12px;box-shadow:-6px 0 35px #0009;border-top:0;border-bottom:0;border-right:0}
+.view.is-split .mapControls{right:calc(min(525px,47%) + 10px);bottom:12px;flex-wrap:wrap;max-width:calc(100% - min(525px,47%) - 20px)}
+.view.is-split .mapTitle{right:calc(min(525px,47%) + 10px)}
+.navDrawerHead{padding:15px;flex-shrink:0;align-items:flex-start}
+.navDrawerHead h2{font-size:17px}.drawerHeading{flex:1;min-width:0}.drawerHeading select{margin-top:10px;padding:7px 8px;max-width:100%}
+.navDrawerHead>button{flex-shrink:0}
+.navTip{font-size:11px;padding:12px 15px;margin:0;line-height:1.6}
+.navLegList{padding:2px 12px 10px;display:flex;flex-direction:column;gap:9px}
+.navLegCard{border:1px solid #345570;background:#122c45;border-radius:11px;overflow:hidden}
+.navLegCard.needsReview{border-color:#856a38}
+.navLegCard[open]{border-color:#4c91a5;box-shadow:0 2px 13px #020b1470}
+.navLegHead{display:flex;gap:8px;align-items:center;min-height:67px;padding:11px 12px;cursor:pointer;list-style:none}
+.navLegHead::-webkit-details-marker{display:none}
+.navLegTitle{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}.navLegTitle strong{font-size:15px;letter-spacing:.3px}
+.navLegTitle small{font-size:10px;color:#b0c7d8;white-space:normal}
+.navPassage{font-size:14px;font-weight:750;font-variant-numeric:tabular-nums;text-align:center;direction:ltr}.navPassage small{display:block;font-size:10px;color:#b0c7d8;font-weight:400;direction:rtl}
+.navLegStatus{flex:none}.navChevron{font-size:21px;color:#a8c6d6;transition:transform .2s}
+.navLegCard[open] .navChevron{transform:rotate(180deg)}
+.navLegBody{border-top:1px solid #28465f;padding:12px;background:#10243b}
+.navLegStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.navLegStats>div,.navDetailGrid>div{display:flex;flex-direction:column;gap:4px;background:#0b1b30;border:1px solid #27465f;padding:8px 7px;border-radius:8px;min-width:0}
+.navLegStats span,.navDetailGrid span{font-size:10px;color:#9db9ce}
+.navLegStats b,.navDetailGrid b{font-size:12px;font-variant-numeric:tabular-nums;direction:ltr;white-space:normal;overflow-wrap:anywhere}
+.navLegStats .behind{color:#ffb79f}.navLegStats .ahead{color:#94dfd4}.navLegStats .even{color:#f3eac4}
+.navDetailGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:9px}
+.navRowActions{flex-wrap:wrap;gap:6px;margin-top:11px}.navRowActions button{flex:1 1 auto;font-size:11px;padding:7px 9px}.navRowActions button:disabled{opacity:.45;cursor:not-allowed}
+.navMerged{max-width:100%;font-size:11px;background:#55421e70;padding:8px;border-radius:7px;margin:9px 0}
+.navNote{font-size:11px;padding:10px 14px 18px;margin:0}
+.navDrawerFoot{line-height:1.5;padding:10px 13px;flex-shrink:0}
+@media(max-width:980px){
+ .replayDock{grid-template-columns:150px minmax(150px,1fr) auto;gap:9px;padding:9px}.replayTransport{gap:5px}.replayTransport #clock{font-size:17px;min-width:86px}.replayTransport .check{font-size:11px}
+ .view.is-split .navDrawer{width:50%}.view.is-split #map{width:50%}.view.is-split .mapControls{right:calc(50% + 9px);max-width:calc(50% - 18px)}.view.is-split .mapTitle{right:calc(50% + 9px)}
+}
+@media(max-width:720px){
+ .shell{height:calc(100dvh - 140px);grid-template-rows:minmax(250px,56%) minmax(0,1fr)}
+ .replayDock{height:140px;display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr;gap:7px;padding:9px}
+ .replayIdentity{grid-column:1;grid-row:1}.replayIdentity .muted{display:none}
+ .replayProgress{grid-column:1/-1;grid-row:2;align-self:center}
+ .replayTransport{grid-column:2;grid-row:1}.replayTransport #clock{font-size:15px;min-width:auto}.replayTransport .check{display:none}.replayTransport select{width:61px;padding:6px 3px}.replayTransport button{padding:7px 9px}.replayTransport #play{min-width:auto}
+ .shell:has(.view.is-split){grid-template-rows:minmax(0,1fr) 0}
+ .shell:has(.view.is-split) .sidebar{overflow:hidden;padding:0;border:0}
+ .view.is-split #map{position:absolute;left:0;top:0;width:100%;height:54%}
+ .view.is-split .navDrawer{position:absolute;inset:auto 0 0 0;width:100%;height:46%;max-height:none;border-radius:12px 12px 0 0;border:1px solid #5086a3}
+ .view.is-split .mapControls{right:8px;bottom:calc(46% + 8px);max-width:calc(100% - 16px)}
+ .view.is-split .mapTitle{right:8px}
+ .view.is-split .mapStatus{left:8px;max-width:55vw}
+ .navDrawerHead{padding:8px 10px}.drawerHeading select{margin-top:5px;padding:4px 6px}.navDrawerHead h2{font-size:13px}.navDrawerFoot{display:none}
+ .navLegHead{min-height:57px;padding:8px}.navLegList{padding:2px 8px 10px}
+ .navLegStats{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ .navLegStats>div{padding:7px 5px}
+ .navLegStats span{font-size:9px}
+ .navLegStats b{font-size:11px;overflow-wrap:normal;white-space:nowrap}
+}
+@media(max-width:410px){.navLegStatus .navState{font-size:9px;padding:3px 5px}.navLegTitle strong{font-size:13px}.navPassage{font-size:12px}.replayIdentity strong{font-size:12px}}
+
+/* Keep timing categories vertically aligned: planned / actual / difference. */
+@media(max-width:370px){.navLegStats>div{padding:7px 3px}.navLegStats b{font-size:10px}.navLegStats span{font-size:8.5px}}

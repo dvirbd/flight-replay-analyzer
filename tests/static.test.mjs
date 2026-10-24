@@ -6,26 +6,52 @@ import { dirname, resolve } from 'node:path';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = file => readFileSync(resolve(root, file), 'utf8');
 
-test('entrypoint references local, versioned assets', () => {
+test('entrypoint references all local runtime assets in order', () => {
   const html = read('index.html');
-  for (const asset of ['assets/styles.css', 'assets/cvfr-points.js', 'assets/app.js']) {
-    assert.ok(existsSync(resolve(root, asset)), `${asset} missing`);
-    assert.ok(html.includes(`"${asset}"`), `${asset} not linked`);
+  const files = ['assets/styles.css','assets/cvfr-points.js','assets/app.js','assets/debrief.js'];
+  for (const f of files) {
+    assert.ok(existsSync(resolve(root, f)), `${f} is missing`);
+    assert.ok(html.includes(`"${f}"`), `${f} is not linked`);
   }
-  assert.ok(!html.includes('unpkg.com/leaflet'), 'runtime must not require a Leaflet CDN');
+  assert.ok(html.indexOf('assets/cvfr-points.js') < html.indexOf('assets/app.js'));
+  assert.ok(html.indexOf('assets/app.js') < html.indexOf('assets/debrief.js'));
+  assert.ok(!html.includes('unpkg.com/leaflet'), 'Leaflet CDN must not be required');
 });
 
-test('replay supports both import formats and altitude colors', () => {
+test('GPS import and replay features remain available', () => {
   const app = read('assets/app.js');
-  assert.match(app, /function parseJSONFile/);
-  assert.match(app, /function parseGPXFile/);
-  assert.match(app, /function altColor/);
-  assert.match(app, /function applyFlight/);
+  for (const name of ['parseJSONFile','parseGPXFile','altColor','applyFlight']) {
+    assert.match(app, new RegExp(`function ${name}`));
+  }
 });
 
-test('public sources contain only synthetic starter data', () => {
-  const files = [read('index.html'), read('assets/app.js'), read('assets/cvfr-points.js')].join('\n');
-  assert.ok(!files.includes('32.81548'), 'personal sample coordinate accidentally committed');
-  assert.ok(!files.includes('1792730153799'), 'personal sample timestamp accidentally committed');
-  assert.match(files, /סינתטי/);
+test('navigation debrief, leg/cumulative columns, and airport exclusion are present', () => {
+  const html = read('index.html'), nav = read('assets/debrief.js');
+  assert.match(html, /id="navPanel"/);
+  assert.match(html, /id="navDrawer"/);
+  assert.match(nav, /isListedAerodrome/);
+  assert.match(nav, /endIdx/);
+  assert.match(nav, /plannedTotal/);
+  assert.match(nav, /outsideArrival/);
+  assert.match(nav, /status:'approx'/);
+  assert.doesNotMatch(html, /navExcludeDeparture/);
+  assert.match(html, /id="timeline" dir="ltr"/);
+  assert.match(html, /class="replayDock"/);
+});
+
+test('synthetic sample is safe to publish; personal recording is absent', () => {
+  const sources = ['index.html','assets/app.js','assets/cvfr-points.js','assets/debrief.js']
+    .map(read).join('\n');
+  assert.match(sources,/סינתטי|synthetic/);
+  for (const secret of ['1792730153799', '32.81548', 'Record_-_2026-10-23_08_42']) {
+    assert.ok(!sources.includes(secret), `contains personal recording token: ${secret}`);
+  }
+});
+
+test('Cloudflare distribution lists complete runtime, not files outside app', () => {
+  const build = read('scripts/build.mjs');
+  assert.match(build,/assets\/debrief\.js/);
+  for (const bad of ['Record_-_2026-10-23', 'docs/','tests/']) {
+    assert.ok(!build.includes(`'${bad}'`));
+  }
 });

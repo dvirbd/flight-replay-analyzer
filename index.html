@@ -11,9 +11,21 @@
   <section class="panel importPanel">
     <div class="row spread"><div class="titleLoad">✈ קובץ טיסה</div><button id="openFile" class="primary" type="button">＋ פתח JSON / GPX</button></div>
     <input id="flightFile" type="file" accept=".json,.gpx,application/json,application/gpx+xml,text/xml,application/xml" hidden>
-    <div id="flightName" class="loadedName" title="שם הטיסה">מסלול הדגמה סינתטי</div>
+    <div id="flightName" class="loadedName" title="שם הטיסה">הדגמת ניווט · LLHA–AFULA–GILAM</div>
     <div id="fileInfo" class="muted small" aria-live="polite">אפשר גם לגרור לכאן קובץ טיסה. הטעינה מתבצעת מקומית בדפדפן.</div>
     <div id="importError" class="importError" role="alert" hidden></div>
+  </section>
+
+  <section class="panel navPanel" id="navPanel">
+    <div class="row spread"><h2>🧭 תחקור ניווט מתוכנן</h2><button id="addNavPlans" class="navImportBtn" type="button">＋ הוסף תוכניות</button></div>
+    <input id="navPlanFiles" type="file" multiple accept=".json,application/json" hidden>
+    <div id="navMessage" class="muted small">אפשר לטעון כמה תוכניות NavAid לאותה הקלטת GPS. שתי תוכניות תואמות למסלול הסינתטי נטענות אוטומטית.</div>
+    <div class="row" style="margin-top:10px"><select id="navPlanSelect" aria-label="בחירת תוכנית ניווט"><option value="0">בחר תוכנית</option></select><button id="removeNavPlan" type="button" title="הסר את התוכנית הנבחרת">✕</button></div>
+    <div id="navSummary" class="navSummary"></div>
+    <div id="navNow" class="muted small" aria-live="polite"></div>
+    <div class="row" style="margin-top:10px"><button class="primary" id="openNavDetails" type="button">פתח תחקור לגים לצד המפה ↗</button></div>
+    <label class="check"><input id="showPlannedRoute" type="checkbox" checked>הצג נתיבים מתוכננים על המפה</label>
+    <div class="muted small">חציית Abeam קובעת זמן מעבר; קרבה לנקודה מוצגת בנפרד. זיהוי לא ודאי ניתן לתיקון ידני.</div>
   </section>
   <section class="panel searchPanel">
     <h2>⌕ חיפוש נקודת ניווט</h2>
@@ -21,14 +33,6 @@
     <datalist id="pointOptions"></datalist>
     <div class="nearestPoint">הנקודה הקרובה למטוס: <strong id="near">—</strong></div>
     <div id="findStatus" aria-live="polite">חיפוש לפי קוד באנגלית או שם בעברית</div>
-  </section>
-  <section class="panel">
-    <h1>▶ נגן תחקור</h1><div class="muted" id="flightDate">נתוני הדגמה בלבד</div>
-    <div class="time" id="clock">—</div>
-    <div class="row spread muted small"><span id="elapsed">—</span><span id="pointCount">—</span></div>
-    <input id="timeline" aria-label="ציר זמן" type="range" min="0" max="1000" value="0">
-    <div class="row"><button class="primary" id="play">▶ נגן</button><button id="restart" aria-label="התחל מחדש">↺</button><select id="speed" aria-label="מהירות ניגון" style="width:86px"><option value="1">1×</option><option value="5">5×</option><option value="10">10×</option><option value="30">30×</option><option value="60" selected>60×</option><option value="120">120×</option></select></div>
-    <label class="check"><input id="follow" type="checkbox" checked>עקוב אחרי המטוס בזמן הניגון</label>
   </section>
   <section class="panel">
     <h2>נתוני הטיסה</h2><div class="kpis">
@@ -47,8 +51,12 @@
   </section>
   <div class="foot" style="padding:2px 6px 10px">הקבצים נשארים בדפדפן שלך ואינם נשלחים לשרת · המפות נטענות מספקי מפות חיצוניים · לא לניווט מבצעי</div>
 </aside>
-<div class="view"><canvas id="map" aria-label="מפה אינטראקטיבית של הטיסה"></canvas><div id="dropCover" class="dropCover" hidden><div>גרור לכאן קובץ <b>JSON</b> או <b>GPX</b></div></div>
- <div class="float mapTitle"><b id="mapFlightTitle">מסלול הדגמה סינתטי</b><div class="small muted">מפות Web Mercator · תחקור GPS</div></div>
+<div class="view"><canvas id="map" aria-label="מפה אינטראקטיבית של הטיסה"></canvas><section class="navDrawer" id="navDrawer" hidden aria-label="טבלת תחקור ניווטים">
+  <header class="navDrawerHead"><div class="drawerHeading"><h2>תחקור ניווט — תכנון מול ביצוע</h2><div class="muted small" id="navDrawerSubtitle"></div><select id="navDrawerPlanSelect" aria-label="בחירת ניווט בתחקור"></select></div><button id="closeNavDetails" type="button">✕ סגור</button></header>
+  <div id="navDrawerBody"></div>
+  <div class="navDrawerFoot">זמני התכנון לפי מהירות הקובץ (IAS כקירוב חישובי, ללא רוח/TAS) · GPS altitude אינו גובה ברומטרי · סיווג מעבר הוא הערכה אלגוריתמית</div>
+</section><div id="dropCover" class="dropCover" hidden><div>גרור לכאן קובץ <b>JSON</b> או <b>GPX</b></div></div>
+ <div class="float mapTitle"><b id="mapFlightTitle">הדגמת ניווט · LLHA–AFULA–GILAM</b><div class="small muted">מפות Web Mercator · תחקור GPS</div></div>
  <div class="float mapStatus" id="mapStatus">מתחבר למקורות המפות…</div>
  <div class="pointInfo" id="info"><button class="close" id="closeInfo">✕</button><div id="infoBody"></div></div>
  
@@ -86,7 +94,7 @@
        <hr>
        <label class="check"><input id="showNames" type="checkbox" checked>הצג שמות וקודים של נקודות</label>
        <label class="check"><input id="showWholeTrack" type="checkbox" checked>הצג גם את יתרת המסלול</label>
-       <div class="muted small">הקטע שכבר בוצע נצבע אוטומטית לפי גובה GPS, כשהמידע קיים.</div><hr><button id="loadDemo" type="button">טען מסלול הדגמה סינתטי</button>
+       <div class="muted small">הקטע שכבר בוצע נצבע אוטומטית לפי גובה GPS, כשהמידע קיים.</div><hr><button id="loadDemo" type="button">טען הדגמת ניווט · LLHA–AFULA–GILAM</button>
      </div>
    </div>
    <div class="controlDivider"></div>
@@ -96,6 +104,12 @@
  </div>
  <div class="credits">CVFR: flight-maps.com / CAAI via NavAid · Maps: Esri / Carto / OSM</div>
 </div></div>
+<footer class="replayDock" aria-label="נגן תחקור הטיסה">
+ <div class="replayIdentity"><strong>▶ נגן תחקור</strong><span class="muted" id="flightDate">הדגמת ניווט · LLHA–AFULA–GILAM</span></div>
+ <div class="replayProgress"><div class="row spread muted small"><span id="elapsed">—</span><span id="pointCount">—</span></div><input id="timeline" dir="ltr" aria-label="ציר זמן" type="range" min="0" max="1000" value="0"></div>
+ <div class="replayTransport"><button class="primary" id="play">▶ נגן</button><button id="restart" aria-label="התחל מחדש">↺</button><select id="speed" aria-label="מהירות ניגון"><option value="1">1×</option><option value="5">5×</option><option value="10">10×</option><option value="30">30×</option><option value="60" selected>60×</option><option value="120">120×</option></select><strong id="clock" dir="ltr">—</strong><label class="check"><input id="follow" type="checkbox" checked>עקוב</label></div>
+</footer>
 <script src="assets/cvfr-points.js" defer></script>
 <script src="assets/app.js" defer></script>
+<script src="assets/debrief.js" defer></script>
 </body></html>

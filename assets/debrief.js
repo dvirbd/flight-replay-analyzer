@@ -1,0 +1,401 @@
+/* Flight Replay Analyzer — navigation debrief.
+   Flight plans and recordings are processed locally in the browser. */
+(() => {
+'use strict';
+const $nav = id => document.getElementById(id);
+const NMI = 1852, FT = 3.280839895;
+const MAX_AUTO_OFFSET_NM = 2.5; // Matching search radius, NOT a navigation performance standard.
+// Treat a plan endpoint as an aerodrome ONLY if its ICAO identifier appears
+// in the same official reporting-point table used for the map with type ARP.
+// Never infer aerodrome status from an LL prefix or name alone.
+const AERODROME_ICAOS = new Set(POINTS
+ .filter(p => p.type === 'ARP' && /^[A-Z]{4}$/.test(p.code))
+ .map(p => p.code));
+const isListedAerodrome = wp => AERODROME_ICAOS.has(String(wp?.name || '').trim().toUpperCase());
+const COLORS = ['#ffcd75', '#69d9fc', '#c39bff', '#fa9ca3', '#91e8b5'];
+const plans = [];
+let activePlan = 0;
+const htmlesc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const finite = v => v!==undefined && v!==null && v!=='' && Number.isFinite(Number(v)) ? Number(v) : null;
+const fmt = n => Number.isFinite(n)?n.toFixed(2):'—';
+const signedTime = ms => ms===null||!Number.isFinite(ms)?'—':(ms>=0?'+':'−')+durFormat(Math.abs(ms));
+const fmtClock = ms => ms===null||!Number.isFinite(ms)?'—':(hasRealTimes?formatTime(ms):durFormat(ms-t0));
+const fmtDuration = ms => ms===null||!Number.isFinite(ms)||ms<0?'—':durFormat(ms);
+const fmtAlt = meters => Number.isFinite(meters)?Math.round(meters*FT).toLocaleString('en-US'):'—';
+function posXY(lat,lon,origin){const k=60.0404607;return {x:(lon-origin.lng)*k*Math.cos((lat+origin.lat)*Math.PI/360),y:(lat-origin.lat)*k};}
+function unitFor(a,b){const d=posXY(b.lat,b.lng,a),len=Math.hypot(d.x,d.y);return len>1e-7?{x:d.x/len,y:d.y/len}:{x:1,y:0};}
+function localState(t){const p=currentState(t);return {lat:p.lat,lng:p.lon,alt:p.alt,t};}
+function dot(a,u){return a.x*u.x+a.y*u.y;}
+function cross(a,u){return a.x*u.y-a.y*u.x;}
+function legErrorNM(position,a,b){
+ const v=posXY(b.lat,b.lng,a),q=posXY(position.lat,position.lng,a),den=v.x*v.x+v.y*v.y;
+ if(den<1e-9)return Math.hypot(q.x,q.y);
+ const t=Math.max(0,Math.min(1,dot(q,v)/den));
+ return Math.hypot(q.x-t*v.x,q.y-t*v.y);
+}
+function navPlanFromJSON(raw,name){
+ if(!raw||!Array.isArray(raw.waypoints)||!Array.isArray(raw.legs))throw Error('זה אינו קובץ תוכנית NavAid (נדרשים waypoints ו־legs).');
+ if(raw.waypoints.length<2||raw.waypoints.length>250||raw.legs.length!==raw.waypoints.length-1)throw Error('מספר נקודות/לגים בתוכנית אינו תואם.');
+ const wps=raw.waypoints.map((p,i)=>{
+  const lat=finite(p.lat),lng=finite(p.lng??p.lon);
+  if(lat===null||lng===null||Math.abs(lat)>90||Math.abs(lng)>180)throw Error('נקודה '+(i+1)+' מכילה קואורדינטות לא תקינות.');
+  return {lat,lng,name:String(p.name||`P${i+1}`).slice(0,80)};
+ });
+ const legs=raw.legs.map((l,i)=>{
+  const speed=finite(l.flightSpeed),alt=finite(l.inboundAltitude);
+  const dist=hav(wps[i].lat,wps[i].lng,wps[i+1].lat,wps[i+1].lng)/NMI;
+  return {speed,alt,dist,plannedMs:speed>0?dist/speed*3600000:null};
+ });
+ const stem=String(name||`${wps[0].name} → ${wps.at(-1).name}`).replace(/\.json$/i,'');
+ const startIdx=isListedAerodrome(wps[0])?1:0;
+ const endIdx=isListedAerodrome(wps.at(-1))?wps.length-2:wps.length-1;
+ const includedLegs=legs.slice(startIdx,endIdx);
+ return {name:stem,wps,legs,startIdx,endIdx,overrides:{},events:[],rows:[],start:null,end:null,
+  plannedTotal:includedLegs.reduce((s,l)=>s+(l.plannedMs||0),0),
+  plannedValid:includedLegs.every(l=>l.plannedMs!==null)};
+}
+function crossingCandidates(plan,i,minTime){
+ const wp=plan.wps[i], prev=plan.wps[Math.max(0,i-1)],next=plan.wps[Math.min(i+1,plan.wps.length-1)];
+ const axis=i===plan.startIdx?unitFor(wp,next):unitFor(prev,wp);
+ const results=[];
+ for(let k=1;k<TRACK.length;k++){
+  const a=TRACK[k-1],b=TRACK[k];
+  if(b.segmentStart||b.t<minTime||a.t===b.t)continue;
+  const pa=posXY(a.lat,a.lon,wp),pb=posXY(b.lat,b.lon,wp);
+  const before=dot(pa,axis),after=dot(pb,axis);
+  if(before>=0||after<0)continue; // forward crossing of the abeam line
+  const f=Math.max(0,Math.min(1,-before/(after-before)));
+  const t=a.t+f*(b.t-a.t);
+  if(t<minTime)continue;
+  const cp={x:pa.x+(pb.x-pa.x)*f,y:pa.y+(pb.y-pa.y)*f};
+  const dist=Math.hypot(cp.x,cp.y);
+  if(dist>MAX_AUTO_OFFSET_NM)continue;
+  // Sampled course in relation to inbound/outbound axis, to penalise nearly tangential crossings.
+  const vx=pb.x-pa.x,vy=pb.y-pa.y,vel=Math.hypot(vx,vy)||1;
+  const alignment=(vx*axis.x+vy*axis.y)/vel;
+  results.push({t,distNm:dist,index:k,f,score:dist*1.1+(1-alignment)*.7,status:dist<=.6?'matched':'uncertain'});
+ }
+ return results;
+}
+function closestApproachCandidates(plan,i,minTime){
+ const wp=plan.wps[i],radius=1.35;
+ const visits=[];
+ for(let k=1;k<TRACK.length;k++){
+  const a=TRACK[k-1],b=TRACK[k];if(b.segmentStart||b.t<minTime)continue;
+  const pa=posXY(a.lat,a.lon,wp),pb=posXY(b.lat,b.lon,wp);
+  const v={x:pb.x-pa.x,y:pb.y-pa.y},den=dot(v,v);
+  const f=den>0?Math.max(0,Math.min(1,-dot(pa,v)/den)):0;
+  const d=Math.hypot(pa.x+f*v.x,pa.y+f*v.y),t=a.t+f*(b.t-a.t);
+  if(d>radius||t<minTime)continue;
+  const candidate={t,index:k,f,distNm:d,status:'approx',score:1.35+d*1.2};
+  const last=visits.at(-1);
+  if(last&&t-last.lastTime<180000){last.lastTime=t;if(d<last.best.distNm)last.best=candidate;}
+  else visits.push({lastTime:t,best:candidate});
+ }
+ return visits.map(v=>v.best);
+}
+function planPrefix(plan){const arr=[0];for(const leg of plan.legs)arr.push(arr.at(-1)+(leg.plannedMs||0));return arr;}
+function sharedPointCandidate(wp,previousEnd){
+ // With back-to-back plans the same turning point may mark both boundaries.
+ // If recording continues through a prolonged airport stop, prefer the later departure.
+ let startTime=previousEnd,lastNear=null,nearSince=null,slowMs=0,previousT=null;
+ const close=TRACK.filter(q=>q.t>=previousEnd-2000 && q.t<=previousEnd+4*3600000);
+ for(const q of close){
+  const d=hav(q.lat,q.lon,wp.lat,wp.lng)/NMI;
+  if(d>.85){if(lastNear&&slowMs>=180000&&lastNear.t>previousEnd+180000)startTime=lastNear.t;break;}
+  lastNear=q;
+  if(nearSince===null)nearSince=q.t;
+  if(Number.isFinite(previousT)&&q.gs<15)slowMs+=Math.min(120000,q.t-previousT);
+  previousT=q.t;
+ }
+ if(lastNear&&slowMs>=180000&&lastNear.t>previousEnd+180000)startTime=lastNear.t;
+ const pos=currentState(startTime);
+ return {t:startTime,index:findSegment(startTime),distNm:hav(pos.lat,pos.lon,wp.lat,wp.lng)/NMI,
+  status:startTime===previousEnd?'shared':'approx',score:0,override:true};
+}
+function autoMatch(plan,minTime,previousPlan){
+ const n=plan.wps.length, prefix=planPrefix(plan);
+ const includedLegs=plan.legs.slice(plan.startIdx,plan.endIdx);
+ plan.plannedValid=includedLegs.every(l=>l.plannedMs!==null);
+ plan.plannedTotal=includedLegs.reduce((s,l)=>s+(l.plannedMs||0),0);
+ if(!hasRealTimes || plan.startIdx>plan.endIdx){
+  plan.events=plan.wps.map((_,i)=>({t:null,distNm:null,
+   status:i<plan.startIdx?'outsideDeparture':i>plan.endIdx?'outsideArrival':'skipped',score:0}));
+  plan.start=null;plan.end=null;computeMetrics(plan,prefix);return;
+ }
+ const rows=plan.wps.map((wp,i)=>{
+  // An aerodrome at either endpoint is context only: exclude it from
+  // matching, planned/actual timing, distance and altitude comparisons.
+  if(i<plan.startIdx || i>plan.endIdx)return [{t:null,index:-1,distNm:null,
+   status:i<plan.startIdx?'outsideDeparture':'outsideArrival',score:0}];
+  const override=plan.overrides[i];
+  if(override?.type==='skip')return [{t:null,index:-1,distNm:null,status:'skipped',score:0,override:true}];
+  if(override?.type==='manual'){
+    const t=override.t,p=currentState(t);
+    return [{t,index:findSegment(t),distNm:hav(p.lat,p.lon,wp.lat,wp.lng)/NMI,status:'manual',score:0,override:true}];
+  }
+  // The last point of one navigation can be the first of the next.
+  const previousEndWp=previousPlan?.wps[previousPlan.endIdx];
+  const shared= i===plan.startIdx && previousPlan && previousPlan.end!==null &&
+      previousEndWp?.name===wp.name &&
+      hav(previousEndWp.lat,previousEndWp.lng,wp.lat,wp.lng)/NMI<.05;
+  if(shared)return [sharedPointCandidate(wp,previousPlan.end)];
+  const c=crossingCandidates(plan,i,minTime);
+  c.push(...closestApproachCandidates(plan,i,minTime));
+  // Skips are allowed for interior waypoints, not confidently inferred for endpoints.
+  c.push({t:null,index:-1,distNm:null,status:'skipped',score:0,override:false});
+  return c;
+ });
+ const memo=new Map();
+ function solve(i,lastIdx,lastT){
+  if(i===n)return {cost:0,choices:[]};
+  const key=`${i}|${lastIdx}|${lastT}`;
+  if(memo.has(key))return memo.get(key);
+  let best={cost:Infinity,choices:[]};
+  for(const c of rows[i]){
+    if(c.t!==null && (c.t<minTime-5000 || (lastT!==null && c.t<=lastT+1)))continue;
+    // Skipping the first/last is expensive but possible when the recording has no crossing.
+    let cost=i<plan.startIdx||i>plan.endIdx?0:c.t===null?(i===plan.startIdx||i===plan.endIdx?13:3.8):c.score;
+    if(c.t!==null && lastT!==null && lastIdx>=0){
+      let expected=prefix[i]-prefix[lastIdx];
+      if(expected>0){
+        const ratio=Math.max(.001,(c.t-lastT)/expected);
+        cost+=Math.min(9,Math.abs(Math.log(ratio))*.85);
+        if(ratio>4 || ratio<.18) cost+=Math.min(7,Math.abs(Math.log(ratio))*2);
+      }
+    }
+    if(i===plan.startIdx && c.t!==null && !c.override) cost+=(c.t-t0)/Math.max(3600000,t1-t0)*.6;
+    const next=solve(i+1,c.t===null?lastIdx:i,c.t===null?lastT:c.t);
+    if(next.cost+cost<best.cost)best={cost:next.cost+cost,choices:[c,...next.choices]};
+  }
+  memo.set(key,best);
+  return best;
+ }
+ const best=solve(0,-1,null);
+ plan.events=(best.choices.length===n?best.choices:plan.wps.map(()=>({t:null,distNm:null,status:'skipped'})));
+ plan.start=plan.events[plan.startIdx]?.t??null;plan.end=plan.events[plan.endIdx]?.t??null;
+ computeMetrics(plan,prefix);
+}
+function windowStats(from,to,a,b){
+ if(!Number.isFinite(from)||!Number.isFinite(to)||to<=from)return null;
+ if(TRACK.some(p=>p.segmentStart&&p.t>from&&p.t<to))return null;
+ const vals=[],alt=[],distances=[];
+ const head=localState(from),tail=localState(to);
+ const states=[head,...TRACK.filter(p=>p.t>from&&p.t<to&&!p.segmentStart).map(p=>({lat:p.lat,lng:p.lon,alt:p.alt,t:p.t})),tail];
+ for(const p of states){if(Number.isFinite(p.alt))alt.push(p.alt*FT);distances.push(legErrorNM(p,a,b));}
+ if(!distances.length)return null;
+ alt.sort((x,y)=>x-y);
+ return {xteAvg:distances.reduce((a,b)=>a+b,0)/distances.length,xteMax:Math.max(...distances),altMedian:alt.length?alt[Math.floor(alt.length/2)]:null,
+  altMin:alt.length?alt[0]:null,altMax:alt.length?alt.at(-1):null};
+}
+function computeMetrics(plan,prefix){
+ const first=plan.events[plan.startIdx]?.t;
+ plan.rows=plan.wps.map((wp,i)=>{
+  const outside=i<plan.startIdx||i>plan.endIdx, isStart=i===plan.startIdx&&i<=plan.endIdx,
+   timedLeg=i>plan.startIdx&&i<=plan.endIdx;
+  const event=plan.events[i],prev=plan.events[i-1],leg=timedLeg?plan.legs[i-1]:null;
+  const thisT=outside?null:event?.t??null, prevT=prev?.t??null;
+  const actualLeg=timedLeg&&Number.isFinite(thisT)&&Number.isFinite(prevT)&&thisT>prevT?thisT-prevT:null;
+  const accum=Number.isFinite(first)&&Number.isFinite(thisT)&&thisT>=first?thisT-first:null;
+  const plannedCum=outside?null:plan.plannedValid?prefix[i]-prefix[plan.startIdx]:null;
+  let prior=i-1;
+  while(prior>=plan.startIdx && !Number.isFinite(plan.events[prior]?.t))prior--;
+  const merged=timedLeg&&Number.isFinite(thisT)&&prior>=plan.startIdx&&prior<i-1 ? {
+   from:plan.wps[prior].name,planned:plan.plannedValid?prefix[i]-prefix[prior]:null,
+   actual:thisT-plan.events[prior].t
+  }:null;
+  const samples=timedLeg&&actualLeg!==null?windowStats(prevT,thisT,plan.wps[i-1],wp):null;
+  const actualAt=thisT!==null?currentState(thisT):null;
+  return {i,wp,event,outside,isStart,timedLeg,actualLeg,plannedLeg:leg?.plannedMs??null,accum,plannedCum,deltaCum:accum!==null&&plannedCum!==null?accum-plannedCum:null,
+    deltaLeg:actualLeg!==null&&leg?.plannedMs!==null?actualLeg-leg.plannedMs:null,altTarget:leg?.alt??null,
+    speed:leg?.speed??null,dist:leg?.dist??null,actualAlt:actualAt&&Number.isFinite(actualAt.alt)?actualAt.alt*FT:null,samples,merged};
+ });
+}
+function recompute(){
+ window.navRouteWaypointNames=plans.flatMap(p=>p.wps.map(w=>w.name));
+ let cursor=t0,previous=null;
+ for(const plan of plans){
+  autoMatch(plan,cursor,previous);
+  if(Number.isFinite(plan.end))cursor=plan.end;
+  previous=plan;
+ }
+ renderAll();queueDraw();
+}
+function addPlan(content,name){
+ if(plans.length>=12)throw Error('אפשר לטעון עד 12 תוכניות לאותה הקלטה.');
+ const p=navPlanFromJSON(content,name);
+ plans.push(p);activePlan=plans.length-1;
+ recompute();
+}
+function renderAll(){
+ const select=$nav('navPlanSelect'),prev=select.value;
+ select.replaceChildren();
+ plans.forEach((p,i)=>{const o=document.createElement('option');o.value=i;o.textContent=(i+1)+'. '+p.wps[0].name+' → '+p.wps.at(-1).name;select.appendChild(o)});
+ if(!plans.length){const opt=document.createElement('option');opt.textContent='אין תוכניות';select.appendChild(opt)}
+ if(plans.length)select.value=String(Math.min(activePlan,plans.length-1));
+ const drawerSelect=$nav('navDrawerPlanSelect');
+ drawerSelect.replaceChildren(...Array.from(select.options).map(o=>o.cloneNode(true)));
+ if(plans.length)drawerSelect.value=String(activePlan);
+
+ $nav('removeNavPlan').disabled=!plans.length;
+ $nav('openNavDetails').disabled=!plans.length;
+ const p=plans[activePlan];
+ if(!p){$nav('navSummary').innerHTML='';$nav('navNow').textContent='טען קובץ תוכנית ניווט בפורמט JSON של NavAid.';$nav('navDrawerBody').innerHTML='';return;}
+ const total=p.plannedValid?p.plannedTotal:null;
+ const actual=Number.isFinite(p.start)&&Number.isFinite(p.end)&&p.end>=p.start?p.end-p.start:null;
+ const skipped=p.events.filter((e,i)=>i>p.startIdx&&i<p.endIdx&&e.t===null).length;
+ const unknown=p.events.filter((e,i)=>i>=p.startIdx&&i<=p.endIdx&&(e.status==='uncertain'||e.status==='approx')).length;
+ const cells=[['מתוכנן',fmtDuration(total)],['בפועל',fmtDuration(actual)],['הפרש',total!==null&&actual!==null?signedTime(actual-total):'—'],['נקודות לבדיקה',String(unknown+skipped)]];
+ $nav('navSummary').innerHTML=cells.map(c=>`<div class="navMetric"><span>${c[0]}</span><b dir="ltr">${c[1]}</b></div>`).join('');
+ const alerts=[];
+ if(p.startIdx>p.endIdx)alerts.push('התוכנית כוללת רק שדות תעופה בקצותיה, ללא נקודת ניווט למדידה.');
+ if(!hasRealTimes)alerts.push('אין חותמות זמן אמיתיות בהקלטה; תחקור הזמנים אינו תקף.');
+ if(!Number.isFinite(p.start)||!Number.isFinite(p.end))alerts.push('לא זוהה גבול ניווט מלא. אפשר להגדיר אותו ידנית.');
+ if(skipped)alerts.push(skipped+' נקודות ללא מעבר מזוהה.');
+ $nav('navMessage').textContent=alerts.length?alerts.join(' '):plans.length+' תוכניות טעונות · לחץ על תוכנית לצפייה בזמנים ובסטיות.';
+ renderDrawer();updateCurrent();
+}
+function statusHTML(e){
+ const map={matched:['זוהה','ok'],uncertain:['דורש בדיקה','warn'],skipped:['לא זוהה / דולג','skip'],manual:['ידני','manual'],shared:['משותף','manual'],approx:['קרבה בלבד','warn'],
+  outsideDeparture:['שדה המראה · לא נכלל','outside'],outsideArrival:['שדה נחיתה · לא נכלל','outside']};
+ const [label,cls]=map[e?.status]||['לא ידוע','skip'];
+ return `<span class="navState ${cls}">${label}</span>`;
+}
+function renderDrawer(){
+ const p=plans[activePlan];if(!p)return;
+ const start=p.start,end=p.end;
+ $nav('navDrawerSubtitle').textContent=`${Math.max(0,p.endIdx-p.startIdx)} לגים נמדדים · התחלה ${p.wps[p.startIdx]?.name||'—'} ${fmtClock(start)} · סיום ${p.wps[p.endIdx]?.name||'—'} ${fmtClock(end)}`;
+ // Persist expanded rows through manual corrections and automatic re-matching.
+ const expanded=new Set([...$nav('navDrawerBody').querySelectorAll('.navLegCard[open]')].map(e=>e.dataset.idx));
+ let html='<p class="navTip">לחץ על נקודה לפתיחת פירוט ותיקון. לחיצה על שעת המעבר תקפיץ את הנגן לזמן המתאים. צהוב = מעבר לבדיקה.</p>';
+ html+='<div class="navLegList">';
+ for(const r of p.rows){
+  const e=r.event,alt=r.samples,dist=e.t!==null?fmt(e.distNm)+' NM':'—';
+  const delta=r.deltaCum!==null?signedTime(r.deltaCum):'—';
+  const deltaClass=r.deltaCum!==null&&(r.deltaCum>15000?'behind':r.deltaCum< -15000?'ahead':'even');
+  const label=r.outside?(r.i<p.startIdx?'שדה המראה — מחוץ לניווט':'שדה נחיתה — מחוץ לניווט')
+   :r.isStart?'תחילת מדידת הזמנים · 00:00':`${htmlesc(p.wps[r.i-1].name)} → ${htmlesc(r.wp.name)}`;
+  const name=htmlesc(r.wp.name);
+  html+=`<details class="navLegCard ${e.status==='uncertain'||e.status==='approx'?'needsReview':''}" data-idx="${r.i}" ${expanded.has(String(r.i))?'open':''}>
+   <summary class="navLegHead"><span class="navLegTitle"><strong>${name}</strong><small>${label}</small></span>
+    <span class="navPassage">${fmtClock(e.t)}<small>שעת מעבר</small></span>
+    <span class="navLegStatus">${statusHTML(e)}</span><span class="navChevron">⌄</span></summary>
+   <div class="navLegBody">
+    ${r.outside?'<p class="navMinor">שדה תעופה בפתח או בסוף התוכנית: מוצג בהקלטה אך אינו נכלל בחישובי הניווט.</p>':`
+    <div class="navLegStats">
+     <div><span>זמן לג בתכנון</span><b dir="ltr">${r.timedLeg?fmtDuration(r.plannedLeg):'00:00:00'}</b></div>
+     <div><span>זמן לג בפועל</span><b dir="ltr">${r.timedLeg?fmtDuration(r.actualLeg):'00:00:00'}</b></div>
+     <div><span>הפרש לג</span><b dir="ltr">${r.timedLeg?signedTime(r.deltaLeg):'—'}</b></div>
+     <div><span>מצטבר בתכנון</span><b dir="ltr">${fmtDuration(r.plannedCum)}</b></div>
+     <div><span>מצטבר בפועל</span><b dir="ltr">${fmtDuration(r.accum)}</b></div>
+     <div><span>הפרש מצטבר</span><b class="${deltaClass}" dir="ltr">${delta}</b></div>
+    </div>
+    ${r.merged?`<p class="navMerged">קטע משולב מ־${htmlesc(r.merged.from)}: ${fmtDuration(r.merged.actual)} בפועל מול ${fmtDuration(r.merged.planned)} בתכנון (${r.merged.planned!==null?signedTime(r.merged.actual-r.merged.planned):'—'})</p>`:''}
+    <div class="navDetailGrid">
+     <div><span>דקירה</span><b>${dist}</b></div><div><span>לג מתוכנן</span><b>${fmt(r.dist)} NM</b></div>
+     <div><span>XTE ממוצע / מרבי</span><b>${alt?fmt(alt.xteAvg)+' / '+fmt(alt.xteMax):'—'} NM</b></div>
+     <div><span>גובה לג מתוכנן</span><b>${r.altTarget??'—'} ft</b></div>
+     <div><span>גובה GPS חציוני</span><b>${alt?.altMedian!==null&&alt?Math.round(alt.altMedian):'—'} ft</b></div>
+     <div><span>גובה GPS במעבר</span><b>${r.actualAlt!==null?Math.round(r.actualAlt):'—'} ft</b></div>
+    </div>
+    <div class="navRowActions"><button data-action="seek" data-idx="${r.i}" ${!Number.isFinite(e.t)?'disabled':''}>▶ עבור לשעת המעבר</button><button class="primary" data-action="set" data-idx="${r.i}">קבע בזמן הנגן</button>${r.i>p.startIdx&&r.i<p.endIdx?`<button data-action="skip" data-idx="${r.i}">סמן כדולג</button>`:''}<button data-action="reset" data-idx="${r.i}">↺ איפוס אוטומטי</button></div>
+    `}
+   </div></details>`;
+ }
+ html+='</div>';
+ html+='<p class="navNote">זמן התכנון מחושב ממרחק ומהמהירות שהוגדרה בקובץ (ללא תיקון רוח/TAS). שדה המראה ונחיתה מזוהים לפי טבלת נקודות ARP, ללא מיפוי גבולות CTR. GPS altitude אינו גובה ברומטרי. תוויות המעבר הן זיהוי אלגוריתמי, לא ציון לטייס.</p>';
+ $nav('navDrawerBody').innerHTML=html;
+}
+
+function updateCurrent(){
+ const box=$nav('navNow'),p=plans[activePlan];if(!p)return;
+ const t=at,first=p.events[p.startIdx]?.t,last=p.events[p.endIdx]?.t;
+ if(!Number.isFinite(first)||!Number.isFinite(last)){box.textContent='לא ניתן לזהות גבולות זמן — השתמש בטבלת התחקור לתיקון ידני.';return;}
+ if(t<first){box.textContent='לפני תחילת הניווט הנבחר (לא נכלל בחישוב).';return;}
+ if(t>last){box.textContent='אחרי סיום הניווט הנבחר (לא נכלל בחישוב).';return;}
+ const matched=p.events.map((e,i)=>({i,t:e.t})).filter(e=>e.i>=p.startIdx&&e.i<=p.endIdx&&Number.isFinite(e.t)&&e.t<=t).sort((a,b)=>b.t-a.t);
+ const i=matched[0]?.i??p.startIdx, dest=Math.min(p.endIdx,i+1),target=p.legs[Math.min(i,p.legs.length-1)]?.alt;
+ const pos=currentState(t),alt=Number.isFinite(pos.alt)?Math.round(pos.alt*FT):null;
+ const seg=p.wps[Math.min(i,p.wps.length-2)],end=p.wps[Math.min(i+1,p.endIdx)];
+ const deviation=legErrorNM(pos,seg,end);
+ box.textContent=`לג כעת: ${p.wps[i].name} → ${p.wps[dest].name} · סטייה מהנתיב ${fmt(deviation)} NM · גובה GPS ${alt??'—'} ft / מתוכנן ${target??'—'} ft`;
+}
+function navDrawOverlay(){
+ if(!$nav('showPlannedRoute').checked||!plans.length)return;
+ ctx.save();
+ for(let j=0;j<plans.length;j++){
+  const p=plans[j],color=COLORS[j%COLORS.length];
+  ctx.lineWidth=j===activePlan?3.4:2;ctx.strokeStyle=color;ctx.globalAlpha=j===activePlan?.95:.5;
+  ctx.setLineDash(j===activePlan?[8,5]:[4,8]);ctx.beginPath();
+  p.wps.forEach((w,i)=>{const q=project(w.lat,w.lng);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)});ctx.stroke();ctx.setLineDash([]);
+  for(let i=0;i<p.wps.length;i++){
+   const w=p.wps[i],q=project(w.lat,w.lng),e=p.events[i];
+   if(q.x<-60||q.x>dispW+60||q.y<-60||q.y>dispH+60)continue;
+   ctx.globalAlpha=j===activePlan?1:.7;
+   ctx.beginPath();ctx.arc(q.x,q.y,j===activePlan?6:4,0,Math.PI*2);
+   ctx.fillStyle=e?.status?.startsWith('outside')?'#8097a9':e?.t===null?'#fd8296':color;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#092239';ctx.stroke();
+   if(j===activePlan){ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.textBaseline='bottom';const label=w.name;
+    const width=Math.ceil(ctx.measureText(label).width)+10;ctx.fillStyle='rgba(10,28,46,.85)';ctx.fillRect(q.x-width/2,q.y-30,width,18);
+    ctx.fillStyle='#fff';ctx.fillText(label,q.x,q.y-15);
+   }
+  }
+ }
+ ctx.restore();
+}
+function setError(message){$nav('navMessage').textContent=message;}
+function navApplyFlight(){for(const p of plans)p.overrides={};recompute();}
+function navMaybeImportPlan(content,name){
+ let data;try{data=JSON.parse(content)}catch{return false;}
+ if(!data||!Array.isArray(data.waypoints)||!Array.isArray(data.legs))return false;
+ addPlan(data,name);return true;
+}
+window.navDrawOverlay=navDrawOverlay;
+window.navApplyFlight=navApplyFlight;
+window.navMaybeImportPlan=navMaybeImportPlan;
+$nav('navPlanSelect').addEventListener('change',e=>{activePlan=Number(e.target.value);renderAll();queueDraw()});
+$nav('addNavPlans').onclick=()=>$nav('navPlanFiles').click();
+$nav('navPlanFiles').addEventListener('change',async e=>{
+ const files=Array.from(e.target.files||[]);let count=0,errors=[];
+ for(const file of files){try{if(file.size>3*1024*1024)throw Error('קובץ גדול מדי');addPlan(JSON.parse(await file.text()),file.name);count++}catch(err){errors.push(file.name+': '+err.message)}}
+ e.target.value='';if(errors.length)setError('שגיאות: '+errors.join(' · '));else if(count)setError('נוספו '+count+' תוכניות.');
+});
+$nav('removeNavPlan').onclick=()=>{if(!plans.length)return;plans.splice(activePlan,1);activePlan=Math.max(0,Math.min(activePlan,plans.length-1));recompute()};
+$nav('showPlannedRoute').onchange=queueDraw;
+function setDrawerOpen(open){
+ $nav('navDrawer').hidden=!open;
+ $nav('navDrawer').closest('.view').classList.toggle('is-split',open);
+ $nav('openNavDetails').setAttribute('aria-expanded',String(open));
+ if(open)renderDrawer();
+ requestAnimationFrame(()=>{resize();queueDraw();});
+}
+$nav('openNavDetails').onclick=()=>setDrawerOpen(true);
+$nav('closeNavDetails').onclick=()=>setDrawerOpen(false);
+$nav('navDrawerPlanSelect').addEventListener('change',e=>{activePlan=Number(e.target.value);renderAll();queueDraw()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$nav('navDrawer').hidden)setDrawerOpen(false)});
+$nav('navDrawerBody').addEventListener('click',e=>{
+ const btn=e.target.closest('button[data-action]');if(!btn)return;
+ const p=plans[activePlan];if(!p)return;
+ const i=Number(btn.dataset.idx),action=btn.dataset.action;
+ if(i<p.startIdx||i>p.endIdx)return;
+ if(action==='seek'){const t=p.events[i]?.t;if(Number.isFinite(t))setTime(t);return;}
+ if(action==='set'){if(!hasRealTimes){setError('בקובץ ללא חותמות זמן אי אפשר לקבוע זמנים אמיתיים.');return;}p.overrides[i]={type:'manual',t:at};}
+ if(action==='skip')p.overrides[i]={type:'skip'};
+ if(action==='reset')delete p.overrides[i];
+ recompute();
+});
+// While the replay is playing, refresh the lightweight live readout without rebuilding the table.
+let lastCurrentSecond=-1;
+const redraw=()=>{const second=Math.floor(at/1000);if(second!==lastCurrentSecond){lastCurrentSecond=second;updateCurrent()}requestAnimationFrame(redraw)};
+requestAnimationFrame(redraw);
+// Embedded example plans are route plans only, NOT the user's private GPS track.
+const LOCAL_EXAMPLE_PLANS=[{"name":"LLHA → AFULA","data":{"waypoints":[{"lat":32.80833,"lng":35.04278,"name":"LLHA"},{"lat":32.82139,"lng":35.1325,"name":"GILAM"},{"lat":32.82389,"lng":35.15139,"name":"EVLYM"},{"lat":32.86111,"lng":35.2625,"name":"SEGEV"},{"lat":32.85333,"lng":35.41167,"name":"ZALMN"},{"lat":32.69028,"lng":35.42,"name":"TAVOR"},{"lat":32.60361,"lng":35.28194,"name":"AFULA"}],"legs":[{"inboundAltitude":1500,"outboundAltitude":3000,"flightSpeed":90,"outboundSpeed":90,"inLabel":{"a":0,"_m":1,"_default":1},"outLabel":{"a":0,"_m":1,"_default":1},"speedAuto":1,"retSpeedAuto":1,"cumLabel":{"a":0,"_m":1,"_default":1},"cumLabelRet":{"a":0,"_m":1,"_default":1}},{"inboundAltitude":1500,"outboundAltitude":3000,"flightSpeed":90,"outboundSpeed":90,"inLabel":{"a":0,"_m":1,"_default":1},"outLabel":{"a":0,"_m":1,"_default":1},"speedAuto":1,"retSpeedAuto":1,"cumLabel":{"a":0,"_m":1,"_default":1},"cumLabelRet":{"a":0,"_m":1,"_default":1}},{"inboundAltitude":2500,"outboundAltitude":3000,"flightSpeed":90,"outboundSpeed":90,"inLabel":{"a":0,"_m":1,"_default":1},"outLabel":{"a":0,"_m":1,"_default":1},"speedAuto":1,"retSpeedAuto":1,"cumLabel":{"a":0,"_m":1,"_default":1},"cumLabelRet":{"a":0,"_m":1,"_default":1}},{"inboundAltitude":2500,"outboundAltitude":3000,"flightSpeed":90,"outboundSpeed":90,"inLabel":{"a":0,"_m":1,"_default":1},"outLabel":{"a":0,"_m":1,"_default":1},"speedAuto":1,"retSpeedAuto":1,"cumLabel":{"a":0,"_m":1,"_default":1},"cumLabelRet":{"a":0,"_m":1,"_default":1}},{"inboundAltitude":2500,"outboundAltitude":2500,"flightSpeed":90,"outboundSpeed":90,"inLabel":{"a":60.2302119723133,"_m":1,"p":112.441355414893},"outLabel":{"a":0,"_m":1,"_default":1},"speedAuto":1,"retSpeedAuto":1,"cumLabel":{"a":0,"_m":1,"_default":1},"cumLabelRet":{"a":0,"_m":1,"_default":1}},{"inboundAltitude":3000,"outboundAltitude":2500,"flightSpeed":90,"outboundSpeed":90,"inLabel":{"a":0,"_m":1,"_default":1},"outLabel":{"a":0,"_m":1,"_default":1},"speedAuto":1,"retSpeedAuto":1,"cumLabel":{"a":0,"_m":1,"_default":1},"cumLabelRet":{"a":0,"_m":1,"_default":1}}],"notes":[{"lat":32.87942,"lng":35.05064,"text":"שינוי תדר","color":"#fff6aa","shape":"rect","cc":"GILAM","freqName":"PLUTO_EAST","freq":"123.85","freqAuto":true},{"lat":32.58286,"lng":35.3859,"text":"שינוי תדר","color":"#fff6aa","shape":"rect","cc":"AFULA","freqName":"RAMAT_DAVID","freq":"130.50","freqAuto":true}]}},{"name":"AFULA → GILAM","data":{"waypoints":[{"lat":32.60361,"lng":35.28194,"name":"AFULA"},{"lat":32.69028,"lng":35.42,"name":"TAVOR"},{"lat":32.75917,"lng":35.23333,"name":"MOVIL"},{"lat":32.82139,"lng":35.1325,"name":"GILAM"}],"legs":[{"inboundAltitude":2500,"outboundAltitude":3000,"flightSpeed":90,"outboundSpeed":90,"inLabel":{"a":0,"_default":1,"_m":1},"outLabel":{"a":0,"_default":1,"_m":1},"speedAuto":1,"retSpeedAuto":1,"cumLabel":{"a":0,"_default":1,"_m":1},"cumLabelRet":{"a":0,"_default":1,"_m":1}},{"inboundAltitude":3500,"outboundAltitude":3500,"flightSpeed":90,"outboundSpeed":90,"inLabel":{"a":0,"_default":1,"_m":1},"outLabel":{"a":0,"_default":1,"_m":1},"speedAuto":1,"retSpeedAuto":1,"cumLabel":{"a":0,"_default":1,"_m":1},"cumLabelRet":{"a":0,"_default":1,"_m":1}},{"inboundAltitude":3500,"outboundAltitude":3500,"flightSpeed":90,"outboundSpeed":90,"inLabel":{"a":0,"_default":1,"_m":1},"outLabel":{"a":0,"_default":1,"_m":1},"speedAuto":1,"retSpeedAuto":1,"cumLabel":{"a":0,"_default":1,"_m":1},"cumLabelRet":{"a":0,"_default":1,"_m":1}}],"notes":[{"lat":32.60361,"lng":35.37194,"text":"שינוי תדר","color":"#fff6aa","shape":"rect","cc":"AFULA","freqName":"PLUTO_EAST","freq":"123.85","freqAuto":true},{"lat":32.67277,"lng":35.2633,"text":"שינוי תדר","color":"#fff6aa","shape":"rect","cc":"MOVIL","freqName":"PLUTO_EAST","freq":"123.85","freqAuto":true},{"lat":32.73158,"lng":35.1394,"text":"שינוי תדר","color":"#fff6aa","shape":"rect","cc":"GILAM","freqName":"HAIFA","freq":"133.00","freqAuto":true}]}}];
+for(const obj of LOCAL_EXAMPLE_PLANS)try{plans.push(navPlanFromJSON(obj.data,obj.name))}catch(e){setError(e.message)}
+activePlan=0;
+window.navResetDemoPlans=()=>{
+ plans.splice(0,plans.length);
+ for(const obj of LOCAL_EXAMPLE_PLANS)plans.push(navPlanFromJSON(obj.data,obj.name));
+ activePlan=0;
+};
+recompute();
+window.debriefDebug={plans,recompute,get activePlan(){return activePlan},setActivePlan(i){activePlan=i;renderAll()},readSummary:()=>plans.map(p=>({name:p.name,start:p.start,end:p.end,events:p.events.map((e,i)=>({wp:p.wps[i].name,status:e.status,t:e.t,dNm:e.distNm})),rows:p.rows.map(r=>({wp:r.wp.name,deltaCum:r.deltaCum,actualLeg:r.actualLeg,plannedLeg:r.plannedLeg,merged:r.merged}))}))};
+})();
