@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.3.1 — Automatic GPS-based flight-plan sequencing (2026-10-24)
+
+- Identify NavAid navigation plan order from actual GPS waypoint passage times, not file upload order.
+- Independently match each route before chronological sorting, then re-run sequential matching to handle shared waypoints and long ground stops correctly.
+- Keep the selected plan stable after automatic reordering; the replay slider automatically switches between plans in the correct sequence.
+- Drop built-in synthetic navigation plans when the first real GPS or planning file is loaded, avoiding demo data contaminating a real debrief.
+- Add regression coverage for arbitrary upload order and plan selection (user GPS fixture tested locally, not committed).
+
 ## v1.3.0 — Compressed GPS playback timeline (2026-10-24)
 
 - Automatically remove GPS sample gaps of **15 minutes or longer** from playback and slider time.

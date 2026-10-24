@@ -15,6 +15,8 @@ const isListedAerodrome = wp => AERODROME_ICAOS.has(String(wp?.name || '').trim(
 const COLORS = ['#ffcd75', '#69d9fc', '#c39bff', '#fa9ca3', '#91e8b5'];
 const plans = [];
 let activePlan = 0;
+let demoPlansLoaded = false;
+let lastOrderNotice = "";
 const htmlesc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const finite = v => v!==undefined && v!==null && v!=='' && Number.isFinite(Number(v)) ? Number(v) : null;
 const fmt = n => Number.isFinite(n)?n.toFixed(2):'—';
@@ -245,7 +247,33 @@ function computeMetrics(plan,prefix){
     speed:leg?.speed??null,dist:leg?.dist??null,actualAlt:actualAt&&Number.isFinite(actualAt.alt)?actualAt.alt*FT:null,samples,merged};
  });
 }
+// Derive plan order from the GPS recording rather than upload order. Every
+// route is matched independently once, so a later plan is not pushed beyond
+// the end of a wrongly uploaded earlier plan. Only THEN run sequential
+// matching, which is required for shared waypoints and repeated passages.
+// Keep the selected plan's identity stable if sorting changes its index.
+function inferChronologicalPlanOrder(){
+ if(plans.length<2 || !hasRealTimes || !TRACK.length)return;
+ const oldOrder=plans.slice();
+ const evidence=new Map();
+ for(const p of plans){
+  autoMatch(p,t0,null);
+  const measured=p.events.filter((e,i)=>i>=p.startIdx&&i<=p.endIdx&&Number.isFinite(e.t));
+  const first=Number.isFinite(p.start)?p.start:(measured.length?measured[0].t:Infinity);
+  evidence.set(p,{first,complete:Number.isFinite(p.start)&&Number.isFinite(p.end),count:measured.length});
+ }
+ plans.sort((a,b)=>{
+  const x=evidence.get(a),y=evidence.get(b);
+  if(x.first!==y.first)return x.first-y.first;
+  // When GPS cannot distinguish two plans, do not invent an order.
+  // Keep their previous order and expose the incomplete match in the UI.
+  return oldOrder.indexOf(a)-oldOrder.indexOf(b);
+ });
+ lastOrderNotice=oldOrder.some((p,i)=>p!==plans[i])?'התוכניות סודרו אוטומטית לפי רצף ה־GPS. ':'';
+}
 function recompute(){
+ const selected=plans[activePlan]||null;
+ inferChronologicalPlanOrder();
  window.navRouteWaypointNames=plans.flatMap(p=>p.wps.map(w=>w.name));
  let cursor=t0,previous=null;
  for(const plan of plans){
@@ -253,11 +281,13 @@ function recompute(){
   if(Number.isFinite(plan.end))cursor=plan.end;
   previous=plan;
  }
+ activePlan=selected?plans.indexOf(selected):0;
  renderAll();queueDraw();
 }
 function addPlan(content,name){
- if(plans.length>=12)throw Error('אפשר לטעון עד 12 תוכניות לאותה הקלטה.');
  const p=navPlanFromJSON(content,name);
+ if(demoPlansLoaded){plans.splice(0,plans.length);activePlan=0;demoPlansLoaded=false;}
+ if(plans.length>=12)throw Error('אפשר לטעון עד 12 תוכניות לאותה הקלטה.');
  plans.push(p);activePlan=plans.length-1;
  recompute();
 }
@@ -286,7 +316,7 @@ function renderAll(){
  if(!hasRealTimes)alerts.push('אין חותמות זמן אמיתיות בהקלטה; תחקור הזמנים אינו תקף.');
  if(!Number.isFinite(p.start)||!Number.isFinite(p.end))alerts.push('לא זוהה גבול ניווט מלא. אפשר להגדיר אותו ידנית.');
  if(skipped)alerts.push(skipped+' נקודות ללא מעבר מזוהה.');
- $nav('navMessage').textContent=alerts.length?alerts.join(' '):plans.length+' תוכניות טעונות · לחץ על תוכנית לצפייה בזמנים ובסטיות.';
+ $nav('navMessage').textContent=lastOrderNotice+(alerts.length?alerts.join(' '):plans.length+' תוכניות טעונות · לחץ על תוכנית לצפייה בזמנים ובסטיות.');
  renderDrawer();updateCurrent();
 }
 function statusHTML(e){
@@ -454,7 +484,13 @@ function navDrawOverlay(){
  ctx.restore();
 }
 function setError(message){$nav('navMessage').textContent=message;}
-function navApplyFlight(){for(const p of plans)p.overrides={};recompute();}
+function navApplyFlight(data){
+ // Sample plans must not contaminate analysis of an imported GPS recording.
+ if(demoPlansLoaded && data && data.title!=='הדגמת ניווט · LLHA–AFULA–GILAM'){
+  plans.splice(0,plans.length);activePlan=0;demoPlansLoaded=false;
+ }
+ for(const p of plans)p.overrides={};recompute();
+}
 function navMaybeImportPlan(content,name){
  let data;try{data=JSON.parse(content)}catch{return false;}
  if(!data||!Array.isArray(data.waypoints)||!Array.isArray(data.legs))return false;
@@ -474,7 +510,7 @@ $nav('addNavPlans').onclick=()=>$nav('navPlanFiles').click();
 $nav('navPlanFiles').addEventListener('change',async e=>{
  const files=Array.from(e.target.files||[]);let count=0,errors=[];
  for(const file of files){try{if(file.size>3*1024*1024)throw Error('קובץ גדול מדי');addPlan(JSON.parse(await file.text()),file.name);count++}catch(err){errors.push(file.name+': '+err.message)}}
- e.target.value='';if(errors.length)setError('שגיאות: '+errors.join(' · '));else if(count)setError('נוספו '+count+' תוכניות.');
+ e.target.value='';if(errors.length)setError('שגיאות: '+errors.join(' · '));else if(count)setError('נוספו '+count+' תוכניות. '+(hasRealTimes?'הסדר נקבע לפי ההקלטה, ללא תלות בסדר הקבצים.':'הסדר יחושב לאחר טעינת הקלטה עם שעות GPS.'));
 });
 $nav('removeNavPlan').onclick=()=>{if(!plans.length)return;plans.splice(activePlan,1);activePlan=Math.max(0,Math.min(activePlan,plans.length-1));recompute()};
 $nav('showPlannedRoute').onchange=queueDraw;
@@ -507,12 +543,12 @@ requestAnimationFrame(redraw);
 // Embedded example plans are route plans only, NOT the user's private GPS track.
 const LOCAL_EXAMPLE_PLANS=[{"name":"LLHA → AFULA","data":{"waypoints":[{"lat":32.80833,"lng":35.04278,"name":"LLHA"},{"lat":32.82139,"lng":35.1325,"name":"GILAM"},{"lat":32.82389,"lng":35.15139,"name":"EVLYM"},{"lat":32.86111,"lng":35.2625,"name":"SEGEV"},{"lat":32.85333,"lng":35.41167,"name":"ZALMN"},{"lat":32.69028,"lng":35.42,"name":"TAVOR"},{"lat":32.60361,"lng":35.28194,"name":"AFULA"}],"legs":[{"inboundAltitude":1500,"outboundAltitude":3000,"flightSpeed":90,"outboundSpeed":90,"inLabel":{"a":0,"_m":1,"_default":1},"outLabel":{"a":0,"_m":1,"_default":1},"speedAuto":1,"retSpeedAuto":1,"cumLabel":{"a":0,"_m":1,"_default":1},"cumLabelRet":{"a":0,"_m":1,"_default":1}},{"inboundAltitude":1500,"outboundAltitude":3000,"flightSpeed":90,"outboundSpeed":90,"inLabel":{"a":0,"_m":1,"_default":1},"outLabel":{"a":0,"_m":1,"_default":1},"speedAuto":1,"retSpeedAuto":1,"cumLabel":{"a":0,"_m":1,"_default":1},"cumLabelRet":{"a":0,"_m":1,"_default":1}},{"inboundAltitude":2500,"outboundAltitude":3000,"flightSpeed":90,"outboundSpeed":90,"inLabel":{"a":0,"_m":1,"_default":1},"outLabel":{"a":0,"_m":1,"_default":1},"speedAuto":1,"retSpeedAuto":1,"cumLabel":{"a":0,"_m":1,"_default":1},"cumLabelRet":{"a":0,"_m":1,"_default":1}},{"inboundAltitude":2500,"outboundAltitude":3000,"flightSpeed":90,"outboundSpeed":90,"inLabel":{"a":0,"_m":1,"_default":1},"outLabel":{"a":0,"_m":1,"_default":1},"speedAuto":1,"retSpeedAuto":1,"cumLabel":{"a":0,"_m":1,"_default":1},"cumLabelRet":{"a":0,"_m":1,"_default":1}},{"inboundAltitude":2500,"outboundAltitude":2500,"flightSpeed":90,"outboundSpeed":90,"inLabel":{"a":60.2302119723133,"_m":1,"p":112.441355414893},"outLabel":{"a":0,"_m":1,"_default":1},"speedAuto":1,"retSpeedAuto":1,"cumLabel":{"a":0,"_m":1,"_default":1},"cumLabelRet":{"a":0,"_m":1,"_default":1}},{"inboundAltitude":3000,"outboundAltitude":2500,"flightSpeed":90,"outboundSpeed":90,"inLabel":{"a":0,"_m":1,"_default":1},"outLabel":{"a":0,"_m":1,"_default":1},"speedAuto":1,"retSpeedAuto":1,"cumLabel":{"a":0,"_m":1,"_default":1},"cumLabelRet":{"a":0,"_m":1,"_default":1}}],"notes":[{"lat":32.87942,"lng":35.05064,"text":"שינוי תדר","color":"#fff6aa","shape":"rect","cc":"GILAM","freqName":"PLUTO_EAST","freq":"123.85","freqAuto":true},{"lat":32.58286,"lng":35.3859,"text":"שינוי תדר","color":"#fff6aa","shape":"rect","cc":"AFULA","freqName":"RAMAT_DAVID","freq":"130.50","freqAuto":true}]}},{"name":"AFULA → GILAM","data":{"waypoints":[{"lat":32.60361,"lng":35.28194,"name":"AFULA"},{"lat":32.69028,"lng":35.42,"name":"TAVOR"},{"lat":32.75917,"lng":35.23333,"name":"MOVIL"},{"lat":32.82139,"lng":35.1325,"name":"GILAM"}],"legs":[{"inboundAltitude":2500,"outboundAltitude":3000,"flightSpeed":90,"outboundSpeed":90,"inLabel":{"a":0,"_default":1,"_m":1},"outLabel":{"a":0,"_default":1,"_m":1},"speedAuto":1,"retSpeedAuto":1,"cumLabel":{"a":0,"_default":1,"_m":1},"cumLabelRet":{"a":0,"_default":1,"_m":1}},{"inboundAltitude":3500,"outboundAltitude":3500,"flightSpeed":90,"outboundSpeed":90,"inLabel":{"a":0,"_default":1,"_m":1},"outLabel":{"a":0,"_default":1,"_m":1},"speedAuto":1,"retSpeedAuto":1,"cumLabel":{"a":0,"_default":1,"_m":1},"cumLabelRet":{"a":0,"_default":1,"_m":1}},{"inboundAltitude":3500,"outboundAltitude":3500,"flightSpeed":90,"outboundSpeed":90,"inLabel":{"a":0,"_default":1,"_m":1},"outLabel":{"a":0,"_default":1,"_m":1},"speedAuto":1,"retSpeedAuto":1,"cumLabel":{"a":0,"_default":1,"_m":1},"cumLabelRet":{"a":0,"_default":1,"_m":1}}],"notes":[{"lat":32.60361,"lng":35.37194,"text":"שינוי תדר","color":"#fff6aa","shape":"rect","cc":"AFULA","freqName":"PLUTO_EAST","freq":"123.85","freqAuto":true},{"lat":32.67277,"lng":35.2633,"text":"שינוי תדר","color":"#fff6aa","shape":"rect","cc":"MOVIL","freqName":"PLUTO_EAST","freq":"123.85","freqAuto":true},{"lat":32.73158,"lng":35.1394,"text":"שינוי תדר","color":"#fff6aa","shape":"rect","cc":"GILAM","freqName":"HAIFA","freq":"133.00","freqAuto":true}]}}];
 for(const obj of LOCAL_EXAMPLE_PLANS)try{plans.push(navPlanFromJSON(obj.data,obj.name))}catch(e){setError(e.message)}
-activePlan=0;
+demoPlansLoaded=true;activePlan=0;
 window.navResetDemoPlans=()=>{
  plans.splice(0,plans.length);
  for(const obj of LOCAL_EXAMPLE_PLANS)plans.push(navPlanFromJSON(obj.data,obj.name));
- activePlan=0;
+ demoPlansLoaded=true;activePlan=0;
 };
 recompute();
-window.debriefDebug={plans,recompute,get activePlan(){return activePlan},setActivePlan(i){activePlan=i;renderAll()},readSummary:()=>plans.map(p=>({name:p.name,start:p.start,end:p.end,events:p.events.map((e,i)=>({wp:p.wps[i].name,status:e.status,t:e.t,dNm:e.distNm})),rows:p.rows.map(r=>({wp:r.wp.name,deltaCum:r.deltaCum,actualLeg:r.actualLeg,plannedLeg:r.plannedLeg,merged:r.merged}))}))};
+window.debriefDebug={plans,recompute,get demoPlansLoaded(){return demoPlansLoaded},get activePlan(){return activePlan},setActivePlan(i){activePlan=i;renderAll()},readSummary:()=>plans.map(p=>({name:p.name,start:p.start,end:p.end,events:p.events.map((e,i)=>({wp:p.wps[i].name,status:e.status,t:e.t,dNm:e.distNm})),rows:p.rows.map(r=>({wp:r.wp.name,deltaCum:r.deltaCum,actualLeg:r.actualLeg,plannedLeg:r.plannedLeg,merged:r.merged}))}))};
 })();

@@ -1,4 +1,4 @@
-// Flight Replay Analyzer v1.3.0
+// Flight Replay Analyzer v1.3.1
 // Browser-only file processing. Map imagery is loaded from the selected external providers.
 // The bundled starter route is synthetic. Do not add private flight logs to the repository.
 
@@ -447,7 +447,7 @@ function applyFlight(data,displayName){
  $('altBar').style.background=hasAltitudes?'':'#41d8c4';
  // Preserve the viewer's follow preference when a different flight is loaded.
  selected=null;$('info').style.display='none';$('search').value='';$('findStatus').textContent='חיפוש לפי קוד באנגלית או שם בעברית';
- setImportError('');fitTrack();setTime(t0);drawProfile();if(typeof window.navApplyFlight==='function')window.navApplyFlight();
+ setImportError('');fitTrack();setTime(t0);drawProfile();if(typeof window.navApplyFlight==='function')window.navApplyFlight(data);
 }
 async function importFile(file){
  if(!file)return;
