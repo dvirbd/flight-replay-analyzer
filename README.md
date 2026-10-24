@@ -19,6 +19,12 @@ A **browser-only** aviation GPS replay and navigation-debrief application for Na
 - Responsive side-by-side map and expandable leg cards; labels spread across the map at medium zoom.
 - CVFR aviation chart overlays and optional Esri/Carto base maps.
 
+## Export a navigation debrief PDF
+
+Click **"ייצוא PDF · כל הניווטים"** to prepare a self-contained printable report for every loaded NavAid navigation plan. The generated report includes UTC passage times, whole-flight summaries, individual planned/actual leg and cumulative deltas, status/quality of waypoint passages, XTE, planned altitude vs GPS altitude, a schematic track SVG and altitude profile SVG. The report opens locally in a new browser window: **Print → Save as PDF** (on mobile, choose the browser share/print PDF option). Popups must be allowed. No PDF server, geospatial tile server, cloud file store, or JavaScript PDF dependency is used. Sharing a report shares its GPS track and coordinates; keep reports private as needed.
+
+All displayed calendar dates and time-of-day fields are **UTC**. Flight duration numbers are intervals, not local time-of-day values.
+
 ## Deployment to Cloudflare Workers
 
 This is a static site; there is no backend, framework or npm dependency to install.
@@ -32,7 +38,7 @@ Cloudflare Workers settings for the connected GitHub repository:
 | Production branch | `main` |
 | Root directory | `/` |
 
-`wrangler.jsonc` points Worker static assets to `./dist`; the build script copies the **five runtime files only**, including `assets/debrief.js`.
+`wrangler.jsonc` points Worker static assets to `./dist`; the build script copies the **six runtime files only**, including `assets/debrief.js`.
 
 To test locally: `python3 -m http.server 8000`, then visit http://localhost:8000/ . Running `node scripts/build.mjs` creates `dist/` for a deployment preview. Check with `node --test tests/*.test.mjs`.
 

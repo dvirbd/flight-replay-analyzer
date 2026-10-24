@@ -303,6 +303,7 @@ function renderAll(){
 
  $nav('removeNavPlan').disabled=!plans.length;
  $nav('openNavDetails').disabled=!plans.length;
+ $nav('exportNavPdf').disabled=!plans.length;
  const p=plans[activePlan];
  if(!p){$nav('navSummary').innerHTML='';$nav('navNow').textContent='טען קובץ תוכנית ניווט בפורמט JSON של NavAid.';$nav('navDrawerBody').innerHTML='';return;}
  const total=p.plannedValid?p.plannedTotal:null;
@@ -535,6 +536,14 @@ $nav('navDrawerBody').addEventListener('click',e=>{
  if(action==='skip')p.overrides[i]={type:'skip'};
  if(action==='reset')delete p.overrides[i];
  recompute();
+});
+// Export all loaded navigation plans; the print preview remains entirely local.
+$nav('exportNavPdf').addEventListener('click',()=>{
+ const note=$nav('reportMessage');note.textContent='';
+ try {
+  window.FlightDebriefReport.open({plans,track:TRACK,timeAxis:replayAxis,flightTitle,hasRealTimes,t0,t1});
+  note.textContent='הדוח נפתח בחלון חדש. בחר הדפסה / שמירה כ־PDF.';
+ } catch(err){note.textContent=err.message||'לא ניתן להכין את הדוח.';}
 });
 // While the replay is playing, refresh the lightweight live readout without rebuilding the table.
 let lastCurrentSecond=-1;

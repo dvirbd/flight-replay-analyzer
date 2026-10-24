@@ -9,6 +9,7 @@ const siteFiles = [
   'assets/time-axis.js',
   'assets/app.js',
   'assets/debrief.js',
+  'assets/report.js',
 ];
 const output = 'dist';
 await rm(output, { recursive: true, force: true });

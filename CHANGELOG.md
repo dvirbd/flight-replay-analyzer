@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.4.0 — Export shareable PDF and use UTC everywhere (2026-10-24)
+
+- Add local browser print-to-PDF report for all currently loaded navigation plans; no upload or third-party PDF service.
+- Include per-leg / cumulative planned vs actual, waypoint detection confidence, XTE, point distance, GPS and planned altitudes, schematic route and altitude profile graphics.
+- Format both the replay clock and the date-of-flight using UTC and visibly label UTC throughout report and app.
+- Keep manual waypoint corrections and GPS time-gap compression unchanged in timing computations.
+
+
 ## v1.3.1 — Automatic GPS-based flight-plan sequencing (2026-10-24)
 
 - Identify NavAid navigation plan order from actual GPS waypoint passage times, not file upload order.

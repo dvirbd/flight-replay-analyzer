@@ -15,5 +15,7 @@ jobs:
           node --check assets/time-axis.js
           node --check assets/app.js
           node --check assets/cvfr-points.js
+          node --check assets/debrief.js
+          node --check assets/report.js
       - name: Check static distribution and privacy
         run: node --test tests/*.test.mjs

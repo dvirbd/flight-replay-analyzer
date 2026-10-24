@@ -1,4 +1,4 @@
-// Flight Replay Analyzer v1.3.1
+// Flight Replay Analyzer v1.4.0
 // Browser-only file processing. Map imagery is loaded from the selected external providers.
 // The bundled starter route is synthetic. Do not add private flight logs to the repository.
 
@@ -74,7 +74,7 @@ function unmerc(x,y,z=0){const r=256*Math.pow(2,z);const n=Math.PI-2*Math.PI*y/r
 function worldCenter(z=0){return merc(center.lat,center.lon,z);}
 function project(lat,lon){let p=merc(lat,lon,zoom),c=worldCenter(zoom);return {x:dispW/2+p.x-c.x,y:dispH/2+p.y-c.y};}
 function unproject(x,y){let c=worldCenter(zoom);return unmerc(c.x+x-dispW/2,c.y+y-dispH/2,zoom);}
-function formatTime(ms){return new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jerusalem',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(ms));}
+function formatTime(ms){return new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(ms));}
 function durFormat(ms){let s=Math.max(0,Math.floor(ms/1000));return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,'0')).join(':');}
 function hav(a,b,c,d){const dlat=(c-a)*DEG,dlon=(d-b)*DEG;const v=Math.sin(dlat/2)**2+Math.cos(a*DEG)*Math.cos(c*DEG)*Math.sin(dlon/2)**2;return 2*EARTH*Math.asin(Math.sqrt(v));}
 function clamp(v,min,max){return Math.max(min,Math.min(max,v));}
@@ -346,7 +346,7 @@ function renderReplayCuts(){
   mark.setAttribute('aria-hidden','true');marks.appendChild(mark);
  }
 }
-function dateOfFlight(ms){return new Intl.DateTimeFormat('he-IL',{timeZone:'Asia/Jerusalem',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(ms));}
+function dateOfFlight(ms){return new Intl.DateTimeFormat('he-IL',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(ms));}
 function timeValue(v){
  if(v===null||v===undefined||v==='')return null;
  if(typeof v==='number'&&Number.isFinite(v))return v<1e11?v*1000:v;
@@ -434,7 +434,7 @@ function applyFlight(data,displayName){
  $('pointCount').textContent=TRACK.length.toLocaleString('he-IL')+' נקודות GPS';
  $('flightName').textContent=flightTitle;$('flightName').title=flightTitle;
  $('mapFlightTitle').textContent=flightTitle;
- $('flightDate').textContent=hasRealTimes?dateOfFlight(t0)+' · '+data.format+' · שעון ישראל':'זמן יחסי (ללא חותמות זמן) · '+data.format;
+ $('flightDate').textContent=hasRealTimes?dateOfFlight(t0)+' · '+data.format+' · UTC':'זמן יחסי (ללא חותמות זמן) · '+data.format;
  let info=TRACK.length.toLocaleString('he-IL')+' נקודות · '+(data.format||'קובץ')+' · '+durFormat(duration);if(replayAxis.cuts.length)info+=' · ניגון נטו '+durFormat(replayAxis.total)+' (הפסקות מקוצרות)';
  if(data.synthetic)info+=' · אין זמנים — הניגון מדומה';
  if(!hasAltitudes)info+=' · ללא גבהים';

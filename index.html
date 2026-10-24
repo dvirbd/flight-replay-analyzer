@@ -24,6 +24,8 @@
     <div id="navSummary" class="navSummary"></div>
     <div id="navNow" class="muted small" aria-live="polite"></div>
     <div class="row" style="margin-top:10px"><button class="primary" id="openNavDetails" type="button">פתח תחקור לגים לצד המפה ↗</button></div>
+    <div class="row" style="margin-top:8px"><button id="exportNavPdf" type="button" title="יוצר דוח לשמירה כ־PDF דרך חלון ההדפסה">↧ ייצוא PDF · כל הניווטים</button></div>
+    <div id="reportMessage" class="muted small" aria-live="polite"></div>
     <label class="check"><input id="showPlannedRoute" type="checkbox" checked>הצג נתיבים מתוכננים על המפה</label>
     <div class="muted small">חציית Abeam קובעת זמן מעבר; קרבה לנקודה מוצגת בנפרד. זיהוי לא ודאי ניתן לתיקון ידני.</div>
   </section>
@@ -119,10 +121,11 @@
  </div>
  <div class="replayIdentity"><strong>▶ נגן תחקור</strong><span class="muted" id="flightDate">הדגמת ניווט · LLHA–AFULA–GILAM</span></div>
  <div class="replayProgress"><div class="row spread muted small"><span id="elapsed">—</span><span id="pointCount">—</span></div><div class="timelineShell"><input id="timeline" dir="ltr" aria-label="ציר זמן דחוס — הפסקות GPS מקוצרות" type="range" min="0" max="1000" value="0"><div id="timelineCuts" class="timelineCuts" aria-hidden="true"></div></div><span id="gapSummary" class="gapSummary" hidden></span></div>
- <div class="replayTransport"><button class="primary" id="play">▶ נגן</button><button id="restart" aria-label="התחל מחדש">↺</button><select id="speed" aria-label="מהירות ניגון"><option value="1">1×</option><option value="5">5×</option><option value="10">10×</option><option value="30">30×</option><option value="60" selected>60×</option><option value="120">120×</option></select><strong id="clock" dir="ltr">—</strong><label class="check"><input id="follow" type="checkbox">עקוב</label></div>
+ <div class="replayTransport"><button class="primary" id="play">▶ נגן</button><button id="restart" aria-label="התחל מחדש">↺</button><select id="speed" aria-label="מהירות ניגון"><option value="1">1×</option><option value="5">5×</option><option value="10">10×</option><option value="30">30×</option><option value="60" selected>60×</option><option value="120">120×</option></select><strong id="clock" dir="ltr">—</strong><span class="utcTag" aria-label="UTC">UTC</span><label class="check"><input id="follow" type="checkbox">עקוב</label></div>
 </footer>
 <script src="assets/cvfr-points.js" defer></script>
 <script src="assets/time-axis.js" defer></script>
 <script src="assets/app.js" defer></script>
 <script src="assets/debrief.js" defer></script>
+<script src="assets/report.js" defer></script>
 </body></html>
