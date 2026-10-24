@@ -55,3 +55,15 @@ test('Cloudflare distribution lists complete runtime, not files outside app', ()
     assert.ok(!build.includes(`'${bad}'`));
   }
 });
+
+test('replay displays the active leg timing and auto-selects navigation plans', () => {
+ const html = read('index.html'), app = read('assets/app.js'), nav = read('assets/debrief.js');
+ for (const key of ['navLivePlan','navLiveLeg','navLivePlanned','navLiveActual','navLiveDelta']) {
+   assert.ok(html.includes(`id="${key}"`), `${key} missing from player`);
+ }
+ assert.match(app,/window\.navOnReplayTimeChange\(at\)/);
+ assert.match(nav,/function planIndexForTime/);
+ assert.match(nav,/function autoSelectPlanAtTime/);
+ assert.match(nav,/window\.navOnReplayTimeChange=/);
+ assert.match(nav,/const combined=to\.i>from\.i\+1/);
+});

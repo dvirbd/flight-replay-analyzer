@@ -187,3 +187,29 @@ hr{border:0;height:1px;background:var(--border);margin:12px 0}.notice{border:1px
 
 /* Keep timing categories vertically aligned: planned / actual / difference. */
 @media(max-width:370px){.navLegStats>div{padding:7px 3px}.navLegStats b{font-size:10px}.navLegStats span{font-size:8.5px}}
+
+/* Live navigation timing is always visible above the playback controls. */
+.shell{height:calc(100dvh - 162px)}
+.replayDock{height:162px;grid-template-rows:61px minmax(0,1fr);row-gap:7px;column-gap:16px;align-items:center;padding:9px 16px 11px}
+.navLiveStrip{grid-column:1/-1;grid-row:1;min-width:0;display:grid;grid-template-columns:minmax(235px,1fr) minmax(375px,1.4fr);align-items:stretch;gap:12px;direction:rtl;border-bottom:1px solid #35546b;padding-bottom:8px}
+.navLiveContext{min-width:0;display:flex;flex-wrap:wrap;align-content:center;align-items:center;column-gap:9px;row-gap:2px}
+.navLiveContext strong{font-size:15px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.navLiveContext small{width:100%;font-size:10px;color:#a5bdd2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.navLivePill{font-size:10px;white-space:nowrap;display:inline-flex;border:1px solid #466a87;color:#d8f0ff;background:#24435b;border-radius:7px;padding:3px 8px}
+.navLiveMetrics{min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.navLiveMetric{border:1px solid #34536b;background:#0d2137;border-radius:9px;padding:6px 10px;display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0}
+.navLiveMetric span{color:#a4bdd1;font-size:10px}
+.navLiveMetric b{color:#f2f8ff;font-size:16px;letter-spacing:.1px;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.navLiveMetric .navLate{color:#ffb79f}.navLiveMetric .navEarly{color:#94dfd4}.navLiveMetric .navOnTime{color:#d6e5ef}
+.replayIdentity,.replayProgress,.replayTransport{grid-row:2}
+@media(max-width:1100px){.navLiveStrip{grid-template-columns:minmax(185px,.8fr) minmax(300px,1.2fr)}.navLiveMetric b{font-size:13px}}
+@media(max-width:720px){
+ .shell{height:calc(100dvh - 208px)}
+ .replayDock{height:208px;grid-template-columns:1fr auto;grid-template-rows:91px auto 1fr;row-gap:7px;padding:7px 9px}
+ .navLiveStrip{grid-column:1/-1;grid-row:1;grid-template-columns:1fr;grid-template-rows:auto auto;gap:4px;padding-bottom:7px}
+ .navLiveContext{row-gap:1px;justify-content:flex-start}.navLiveContext strong{font-size:13px}.navLiveContext small{width:auto;flex:1;font-size:9px}
+ .navLiveMetrics{gap:5px}.navLiveMetric{padding:3px 8px;gap:0}.navLiveMetric span{font-size:9px}.navLiveMetric b{font-size:13px}
+ .replayIdentity{grid-column:1;grid-row:2}.replayTransport{grid-column:2;grid-row:2}
+ .replayProgress{grid-column:1/-1;grid-row:3}
+}
+@media(max-width:380px){.navLiveContext small{display:none}.navLiveMetric b{font-size:11px}.replayTransport #clock{font-size:12px}}

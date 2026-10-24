@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.2.0 — Live leg timing in the player (2026-10-24)
+
+- Keep planned, actual and difference times of the currently replayed leg visible above the playback controls, even while the detailed leg drawer is closed.
+- Automatically switch the selected navigation plan and highlighted route when the timeline enters another plan, forward or backward.
+- Treat shared plan boundaries as the start of the next plan, avoid inventing a leg between plans, and display merged legs when intermediate points were skipped.
+- Selecting a plan manually seeks to its first measured waypoint to keep replay and debrief synchronized.
+- Preserve local-only data import; no user recordings are published.
+
 ## v1.1.0 — Navigation debrief and UX (2026-10-24)
 
 - Add support for **multiple NavAid navigation plans per GPS recording**.

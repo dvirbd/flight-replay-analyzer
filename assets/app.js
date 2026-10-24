@@ -1,4 +1,4 @@
-// Flight Replay Analyzer v1.1.0
+// Flight Replay Analyzer v1.2.0
 // Browser-only file processing. Map imagery is loaded from the selected external providers.
 // The bundled starter route is synthetic. Do not add private flight logs to the repository.
 
@@ -293,7 +293,7 @@ function drawProfile(){
  pctx.strokeStyle='#ffc27799';pctx.beginPath();pctx.moveTo(X(at),pad);pctx.lineTo(X(at),h-pad);pctx.stroke();
 }
 function togglePlay(){playing=!playing;$('play').textContent=playing?'⏸ השהה':'▶ נגן';}
-function setTime(t){at=Math.max(t0,Math.min(t1,t));if(follow){let p=currentState(at);center={lat:p.lat,lon:p.lon};}queueDraw();drawProfile();}
+function setTime(t){at=Math.max(t0,Math.min(t1,t));if(follow){let p=currentState(at);center={lat:p.lat,lon:p.lon};}if(typeof window.navOnReplayTimeChange==='function')window.navOnReplayTimeChange(at);queueDraw();drawProfile();}
 function loop(ts){if(!lastFrame)lastFrame=ts;const delta=Math.min(120,ts-lastFrame);lastFrame=ts;if(playing){setTime(at+delta*speed);if(at>=t1){playing=false;$('play').textContent='▶ נגן';}}requestAnimationFrame(loop);}
 const sel=$('basemap'),chartSel=$('chart');sel.addEventListener('change',()=>{base=sel.value;baselineFallback=false;queueDraw();});chartSel.addEventListener('change',()=>{chartAutoOff=false;chart=chartSel.value;queueDraw();});$('chartOpacity').addEventListener('input',e=>{opacity=Number(e.target.value)/100;$('opacityValue').textContent=e.target.value+'%';queueDraw();});
 $('chartQuality').addEventListener('change',()=>{queueDraw();});

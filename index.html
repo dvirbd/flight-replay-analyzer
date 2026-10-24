@@ -105,6 +105,18 @@
  <div class="credits">CVFR: flight-maps.com / CAAI via NavAid · Maps: Esri / Carto / OSM</div>
 </div></div>
 <footer class="replayDock" aria-label="נגן תחקור הטיסה">
+ <div class="navLiveStrip" id="navLiveStrip" aria-label="תחקור לג לפי מיקום הנגן" aria-live="off">
+   <div class="navLiveContext">
+     <span id="navLivePlan" class="navLivePill">ניווט</span>
+     <strong id="navLiveLeg">מזהה לג…</strong>
+     <small id="navLiveNote">נתוני הלג יוצגו לפי מיקום הסליידר</small>
+   </div>
+   <div class="navLiveMetrics" aria-label="זמנים ללג הנוכחי">
+     <div class="navLiveMetric"><span>תכנון</span><b id="navLivePlanned" dir="ltr">—</b></div>
+     <div class="navLiveMetric"><span>בפועל</span><b id="navLiveActual" dir="ltr">—</b></div>
+     <div class="navLiveMetric"><span>הפרש</span><b id="navLiveDelta" dir="ltr">—</b></div>
+   </div>
+ </div>
  <div class="replayIdentity"><strong>▶ נגן תחקור</strong><span class="muted" id="flightDate">הדגמת ניווט · LLHA–AFULA–GILAM</span></div>
  <div class="replayProgress"><div class="row spread muted small"><span id="elapsed">—</span><span id="pointCount">—</span></div><input id="timeline" dir="ltr" aria-label="ציר זמן" type="range" min="0" max="1000" value="0"></div>
  <div class="replayTransport"><button class="primary" id="play">▶ נגן</button><button id="restart" aria-label="התחל מחדש">↺</button><select id="speed" aria-label="מהירות ניגון"><option value="1">1×</option><option value="5">5×</option><option value="10">10×</option><option value="30">30×</option><option value="60" selected>60×</option><option value="120">120×</option></select><strong id="clock" dir="ltr">—</strong><label class="check"><input id="follow" type="checkbox" checked>עקוב</label></div>

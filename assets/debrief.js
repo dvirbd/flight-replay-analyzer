@@ -307,19 +307,87 @@ function renderDrawer(){
  $nav('navDrawerBody').innerHTML=html;
 }
 
-function updateCurrent(){
- const box=$nav('navNow'),p=plans[activePlan];if(!p)return;
- const t=at,first=p.events[p.startIdx]?.t,last=p.events[p.endIdx]?.t;
- if(!Number.isFinite(first)||!Number.isFinite(last)){box.textContent='לא ניתן לזהות גבולות זמן — השתמש בטבלת התחקור לתיקון ידני.';return;}
- if(t<first){box.textContent='לפני תחילת הניווט הנבחר (לא נכלל בחישוב).';return;}
- if(t>last){box.textContent='אחרי סיום הניווט הנבחר (לא נכלל בחישוב).';return;}
- const matched=p.events.map((e,i)=>({i,t:e.t})).filter(e=>e.i>=p.startIdx&&e.i<=p.endIdx&&Number.isFinite(e.t)&&e.t<=t).sort((a,b)=>b.t-a.t);
- const i=matched[0]?.i??p.startIdx, dest=Math.min(p.endIdx,i+1),target=p.legs[Math.min(i,p.legs.length-1)]?.alt;
- const pos=currentState(t),alt=Number.isFinite(pos.alt)?Math.round(pos.alt*FT):null;
- const seg=p.wps[Math.min(i,p.wps.length-2)],end=p.wps[Math.min(i+1,p.endIdx)];
- const deviation=legErrorNM(pos,seg,end);
- box.textContent=`לג כעת: ${p.wps[i].name} → ${p.wps[dest].name} · סטייה מהנתיב ${fmt(deviation)} NM · גובה GPS ${alt??'—'} ft / מתוכנן ${target??'—'} ft`;
+function updateLiveStrip(data){
+ const put=(id,value)=>{$nav(id).textContent=value;};
+ put('navLivePlan',data.plan||'ניווט');
+ put('navLiveLeg',data.leg||'אין לג פעיל');
+ put('navLiveNote',data.note||'');
+ put('navLivePlanned',fmtDuration(data.planned??null));
+ put('navLiveActual',fmtDuration(data.actual??null));
+ put('navLiveDelta',signedTime(data.delta??null));
+ $nav('navLiveDelta').className=data.delta===null||!Number.isFinite(data.delta)?'':data.delta>0?'navLate':data.delta<0?'navEarly':'navOnTime';
 }
+function planIndexForTime(t){
+ let chosen=-1;
+ for(let i=0;i<plans.length;i++){
+  const p=plans[i];
+  if(Number.isFinite(p.start)&&Number.isFinite(p.end)&&p.start<=t&&t<=p.end){
+   if(chosen===-1||p.start>=plans[chosen].start)chosen=i;
+  }
+ }
+ return chosen;
+}
+function autoSelectPlanAtTime(t){
+ const idx=planIndexForTime(t);
+ if(idx>=0 && idx!==activePlan){activePlan=idx;renderAll();queueDraw();}
+ return idx;
+}
+function updateCurrent(){
+ const box=$nav('navNow'),p=plans[activePlan];
+ if(!p){
+  box.textContent='אין תוכניות ניווט טעונות.';
+  updateLiveStrip({leg:'אין תוכניות ניווט',note:'טען קובץ NavAid כדי לתחקר לגים'});
+  return;
+ }
+ const t=at;
+ const selected=planIndexForTime(t);
+ const planLabel=`ניווט ${activePlan+1}/${plans.length}`;
+ if(selected<0){
+  const anyStarts=plans.map(q=>q.start).filter(Number.isFinite);
+  const before=anyStarts.length&&t<Math.min(...anyStarts);
+  const after=anyStarts.length&&t>Math.max(...plans.map(q=>q.end).filter(Number.isFinite));
+  const msg=before?'לפני תחילת הניווט':after?'אחרי סיום הניווטים':'בין ניווטים · אין לג פעיל';
+  box.textContent=msg+' (לא נכלל בחישוב).';
+  updateLiveStrip({plan:before?'לפני הניווט':after?'לאחר הניווט':'בין ניווטים',leg:msg,
+   note:'זמני הלגים יופיעו כאשר הנגן יגיע לניווט מתוכנן'});
+  return;
+ }
+ if(selected!==activePlan){
+  box.textContent='הזז את הסליידר אל טווח הניווט שנבחר כדי להציג את הלג הפעיל.';
+  updateLiveStrip({plan:planLabel,leg:'התוכנית אינה בטווח הזמן הנוכחי',note:'הסליידר מסנכרן את הניווט באופן אוטומטי'});
+  return;
+ }
+ if(!Number.isFinite(p.start)||!Number.isFinite(p.end)){
+  box.textContent='לא ניתן לזהות גבולות זמן — השתמש בתחקור הלגים לתיקון ידני.';
+  updateLiveStrip({plan:planLabel,leg:'לא זוהו גבולות ניווט',note:'אפשר לתקן את זמני המעבר בתחקור הלגים'});
+  return;
+ }
+ const visits=p.events.map((event,i)=>({i,t:event.t})).filter(e=>e.i>=p.startIdx&&e.i<=p.endIdx&&Number.isFinite(e.t));
+ let current=-1;
+ for(let j=0;j<visits.length-1;j++){
+  if(t>=visits[j].t&&t<visits[j+1].t){current=j;break;}
+ }
+ if(current===-1&&visits.length>=2&&t>=visits.at(-1).t)current=visits.length-2;
+ if(current<0){
+  box.textContent='הניווט פעיל; לא זוהה לג עם שתי נקודות מעבר.';
+  updateLiveStrip({plan:planLabel,leg:'אין לג מדיד',note:'בדוק נקודות שדולגו או זמני מעבר לא מזוהים'});
+  return;
+ }
+ const from=visits[current],to=visits[current+1],row=p.rows[to.i];
+ const combined=to.i>from.i+1;
+ const planned=combined?row?.merged?.planned??(p.plannedValid?planPrefix(p)[to.i]-planPrefix(p)[from.i]:null):row?.plannedLeg??null;
+ const actual=to.t-from.t;
+ const delta=planned===null?null:actual-planned;
+ const label=p.wps[from.i].name+' → '+p.wps[to.i].name;
+ const finalLeg=t>=p.end;
+ const description=combined?'קטע משולב · נקודות ביניים ללא מעבר מזוהה':finalLeg?'לג אחרון · הסתיים':'זמן הלג המלא, לפי מעברי הנקודות';
+ updateLiveStrip({plan:planLabel,leg:label,note:description,planned,actual,delta});
+ const pos=currentState(t),alt=Number.isFinite(pos.alt)?Math.round(pos.alt*FT):null;
+ const deviation=legErrorNM(pos,p.wps[from.i],p.wps[to.i]);
+ box.textContent=`${label}${combined?' (קטע משולב)':''} · סטייה מהנתיב ${fmt(deviation)} NM · גובה GPS ${alt??'—'} ft / מתוכנן ${p.legs[from.i]?.alt??'—'} ft`;
+}
+window.navOnReplayTimeChange=t=>{autoSelectPlanAtTime(t);updateCurrent();};
+
 function navDrawOverlay(){
  if(!$nav('showPlannedRoute').checked||!plans.length)return;
  ctx.save();
@@ -352,7 +420,13 @@ function navMaybeImportPlan(content,name){
 window.navDrawOverlay=navDrawOverlay;
 window.navApplyFlight=navApplyFlight;
 window.navMaybeImportPlan=navMaybeImportPlan;
-$nav('navPlanSelect').addEventListener('change',e=>{activePlan=Number(e.target.value);renderAll();queueDraw()});
+function selectPlanFromMenu(index){
+ activePlan=index;
+ const p=plans[activePlan];
+ if(p&&Number.isFinite(p.start))setTime(p.start);
+ renderAll();queueDraw();
+}
+$nav('navPlanSelect').addEventListener('change',e=>selectPlanFromMenu(Number(e.target.value)));
 $nav('addNavPlans').onclick=()=>$nav('navPlanFiles').click();
 $nav('navPlanFiles').addEventListener('change',async e=>{
  const files=Array.from(e.target.files||[]);let count=0,errors=[];
@@ -370,7 +444,7 @@ function setDrawerOpen(open){
 }
 $nav('openNavDetails').onclick=()=>setDrawerOpen(true);
 $nav('closeNavDetails').onclick=()=>setDrawerOpen(false);
-$nav('navDrawerPlanSelect').addEventListener('change',e=>{activePlan=Number(e.target.value);renderAll();queueDraw()});
+$nav('navDrawerPlanSelect').addEventListener('change',e=>selectPlanFromMenu(Number(e.target.value)));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$nav('navDrawer').hidden)setDrawerOpen(false)});
 $nav('navDrawerBody').addEventListener('click',e=>{
  const btn=e.target.closest('button[data-action]');if(!btn)return;
