@@ -15,4 +15,4 @@ jobs:
           node --check assets/app.js
           node --check assets/cvfr-points.js
       - name: Check static distribution and privacy
-        run: node --test tests/static.test.mjs
+        run: node --test tests/*.test.mjs

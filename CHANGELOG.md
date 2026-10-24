@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.2.2 — Repeated waypoint after a stop (2026-10-24)
+
+- Find a second passage of a waypoint after landing or a ground stop instead of recycling the inbound passage as the start of a new navigation.
+- Preserve seamless in-flight route transitions; exclude parked time from subsequent navigation timings.
+- Where the second passage cannot be determined, request manual correction rather than report a multi-hour leg.
+- Add shared-waypoint stop/regression tests to GitHub Actions.
+
+
 ## v1.2.1 — First-open map defaults (2026-10-24)
 
 - Default to no airplane-following and hidden waypoint names at initial load.

@@ -95,23 +95,57 @@ function closestApproachCandidates(plan,i,minTime){
  return visits.map(v=>v.best);
 }
 function planPrefix(plan){const arr=[0];for(const leg of plan.legs)arr.push(arr.at(-1)+(leg.plannedMs||0));return arr;}
-function sharedPointCandidate(wp,previousEnd){
- // With back-to-back plans the same turning point may mark both boundaries.
- // If recording continues through a prolonged airport stop, prefer the later departure.
- let startTime=previousEnd,lastNear=null,nearSince=null,slowMs=0,previousT=null;
- const close=TRACK.filter(q=>q.t>=previousEnd-2000 && q.t<=previousEnd+4*3600000);
- for(const q of close){
-  const d=hav(q.lat,q.lon,wp.lat,wp.lng)/NMI;
-  if(d>.85){if(lastNear&&slowMs>=180000&&lastNear.t>previousEnd+180000)startTime=lastNear.t;break;}
-  lastNear=q;
-  if(nearSince===null)nearSince=q.t;
-  if(Number.isFinite(previousT)&&q.gs<15)slowMs+=Math.min(120000,q.t-previousT);
-  previousT=q.t;
+// One waypoint can end an inbound navigation and start an outbound navigation.
+// They are NOT automatically the same passage: after a landing / stop the pilot
+// may pass this waypoint again hours later. Look for a distinct return to the
+// waypoint after the aircraft has left its vicinity. Only a seamless turn may
+// share an instant, and never when the recording shows a prolonged ground stop.
+function sharedBoundaryCandidates(plan,i,previousEnd){
+ const wp=plan.wps[i];
+ const exitRadiusNm=1.35;
+ const excursion=TRACK.find(p=>p.t>previousEnd+1000 &&
+    hav(p.lat,p.lon,wp.lat,wp.lng)/NMI>exitRadiusNm);
+ if(excursion){
+  // The outbound crossing must occur on the RETURN, not on the earlier
+  // approach or while moving away from the waypoint after landing.
+  const after=excursion.t;
+  const crossAgain=crossingCandidates(plan,i,after).filter(c=>c.t>after+1000);
+  const nearAgain=closestApproachCandidates(plan,i,after).filter(c=>c.t>after+1000);
+  if(crossAgain.length||nearAgain.length){
+   // A real abeam crossing wins over proximity-only evidence; the global
+   // navigation matcher then picks the candidate consistent with later legs.
+   return [...crossAgain,...nearAgain];
+  }
  }
- if(lastNear&&slowMs>=180000&&lastNear.t>previousEnd+180000)startTime=lastNear.t;
- const pos=currentState(startTime);
- return {t:startTime,index:findSegment(startTime),distNm:hav(pos.lat,pos.lon,wp.lat,wp.lng)/NMI,
-  status:startTime===previousEnd?'shared':'approx',score:0,override:true};
+ // Stationary samples or a break in recorded timestamps imply a stop. If
+ // no distinct return could be identified, require manual confirmation rather
+ // than silently charging parked time to the next navigation.
+ // Restrict the stop check to the interval before the next planned point;
+ // a long stop AFTER completing this navigation must not invalidate a
+ // legitimate, seamless turn at its first point.
+ const nextWp=plan.wps[i+1];
+ const nextPassages=nextWp?[
+   ...crossingCandidates(plan,i+1,previousEnd),
+   ...closestApproachCandidates(plan,i+1,previousEnd)
+ ].filter(c=>Number.isFinite(c.t)).map(c=>c.t):[];
+ const checkUntil=nextPassages.length?Math.min(...nextPassages):t1;
+ let slowStart=null,lastSample=null,hasStop=false;
+ for(const q of TRACK){
+  if(q.t<previousEnd)continue;
+  if(q.t>checkUntil)break;
+  if(lastSample && q.t-lastSample.t>15*60000){hasStop=true;break;}
+  if(q.gs!==null && Number.isFinite(q.gs) && q.gs<15){
+   if(slowStart===null)slowStart=q.t;
+   if(q.t-slowStart>=8*60000){hasStop=true;break;}
+  }else slowStart=null;
+  lastSample=q;
+ }
+ if(hasStop)return [{t:null,index:-1,distNm:null,status:'unconfirmed',score:0}];
+ // In a continuous flight (e.g. a quick reversal at a turning point) a
+ // single passage is a legitimate boundary for adjacent plans.
+ const pos=currentState(previousEnd);
+ return [{t:previousEnd,index:findSegment(previousEnd),
+  distNm:hav(pos.lat,pos.lon,wp.lat,wp.lng)/NMI,status:'shared',score:0}];
 }
 function autoMatch(plan,minTime,previousPlan){
  const n=plan.wps.length, prefix=planPrefix(plan);
@@ -139,7 +173,7 @@ function autoMatch(plan,minTime,previousPlan){
   const shared= i===plan.startIdx && previousPlan && previousPlan.end!==null &&
       previousEndWp?.name===wp.name &&
       hav(previousEndWp.lat,previousEndWp.lng,wp.lat,wp.lng)/NMI<.05;
-  if(shared)return [sharedPointCandidate(wp,previousPlan.end)];
+  if(shared)return sharedBoundaryCandidates(plan,i,previousPlan.end);
   const c=crossingCandidates(plan,i,minTime);
   c.push(...closestApproachCandidates(plan,i,minTime));
   // Skips are allowed for interior waypoints, not confidently inferred for endpoints.
@@ -244,7 +278,7 @@ function renderAll(){
  const total=p.plannedValid?p.plannedTotal:null;
  const actual=Number.isFinite(p.start)&&Number.isFinite(p.end)&&p.end>=p.start?p.end-p.start:null;
  const skipped=p.events.filter((e,i)=>i>p.startIdx&&i<p.endIdx&&e.t===null).length;
- const unknown=p.events.filter((e,i)=>i>=p.startIdx&&i<=p.endIdx&&(e.status==='uncertain'||e.status==='approx')).length;
+ const unknown=p.events.filter((e,i)=>i>=p.startIdx&&i<=p.endIdx&&(e.status==='uncertain'||e.status==='approx'||e.status==='unconfirmed')).length;
  const cells=[['מתוכנן',fmtDuration(total)],['בפועל',fmtDuration(actual)],['הפרש',total!==null&&actual!==null?signedTime(actual-total):'—'],['נקודות לבדיקה',String(unknown+skipped)]];
  $nav('navSummary').innerHTML=cells.map(c=>`<div class="navMetric"><span>${c[0]}</span><b dir="ltr">${c[1]}</b></div>`).join('');
  const alerts=[];
@@ -256,7 +290,7 @@ function renderAll(){
  renderDrawer();updateCurrent();
 }
 function statusHTML(e){
- const map={matched:['זוהה','ok'],uncertain:['דורש בדיקה','warn'],skipped:['לא זוהה / דולג','skip'],manual:['ידני','manual'],shared:['משותף','manual'],approx:['קרבה בלבד','warn'],
+ const map={matched:['זוהה','ok'],uncertain:['דורש בדיקה','warn'],skipped:['לא זוהה / דולג','skip'],manual:['ידני','manual'],shared:['משותף','manual'],unconfirmed:['חליפה חוזרת לא זוהתה','warn'],approx:['קרבה בלבד','warn'],
   outsideDeparture:['שדה המראה · לא נכלל','outside'],outsideArrival:['שדה נחיתה · לא נכלל','outside']};
  const [label,cls]=map[e?.status]||['לא ידוע','skip'];
  return `<span class="navState ${cls}">${label}</span>`;
@@ -307,6 +341,9 @@ function renderDrawer(){
  $nav('navDrawerBody').innerHTML=html;
 }
 
+// Keep the compact leg readout visible even when the full navigation panel is closed.
+// Completed-leg figures are taken from the identified passage times, not an
+// extrapolation of the aircraft's current position part-way through the leg.
 function updateLiveStrip(data){
  const put=(id,value)=>{$nav(id).textContent=value;};
  put('navLivePlan',data.plan||'ניווט');
@@ -318,6 +355,8 @@ function updateLiveStrip(data){
  $nav('navLiveDelta').className=data.delta===null||!Number.isFinite(data.delta)?'':data.delta>0?'navLate':data.delta<0?'navEarly':'navOnTime';
 }
 function planIndexForTime(t){
+ // Shared boundary (e.g. AFULA in two plans) belongs to the NEW navigation.
+ // Do not switch during gaps, where neither navigation is active.
  let chosen=-1;
  for(let i=0;i<plans.length;i++){
   const p=plans[i];
@@ -353,6 +392,7 @@ function updateCurrent(){
   return;
  }
  if(selected!==activePlan){
+  // A manual plan selection is kept until the next seek/playback movement.
   box.textContent='הזז את הסליידר אל טווח הניווט שנבחר כדי להציג את הלג הפעיל.';
   updateLiveStrip({plan:planLabel,leg:'התוכנית אינה בטווח הזמן הנוכחי',note:'הסליידר מסנכרן את הניווט באופן אוטומטי'});
   return;
@@ -363,6 +403,8 @@ function updateCurrent(){
   return;
  }
  const visits=p.events.map((event,i)=>({i,t:event.t})).filter(e=>e.i>=p.startIdx&&e.i<=p.endIdx&&Number.isFinite(e.t));
+ // At the final waypoint, retain the last completed leg instead of displaying
+ // a fictitious zero-length "AFULA → AFULA" leg.
  let current=-1;
  for(let j=0;j<visits.length-1;j++){
   if(t>=visits[j].t&&t<visits[j+1].t){current=j;break;}
@@ -386,6 +428,7 @@ function updateCurrent(){
  const deviation=legErrorNM(pos,p.wps[from.i],p.wps[to.i]);
  box.textContent=`${label}${combined?' (קטע משולב)':''} · סטייה מהנתיב ${fmt(deviation)} NM · גובה GPS ${alt??'—'} ft / מתוכנן ${p.legs[from.i]?.alt??'—'} ft`;
 }
+// Called on every timeline seek or playback tick from the shared replay player.
 window.navOnReplayTimeChange=t=>{autoSelectPlanAtTime(t);updateCurrent();};
 
 function navDrawOverlay(){

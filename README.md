@@ -10,6 +10,7 @@ A **browser-only** aviation GPS replay and navigation-debrief application for Na
 - Play/scrub recordings in a bottom dock, with a **left-to-right** timeline and altitude profile.
 - **Live leg timing in the player**: the currently replayed plan and leg, planned duration, full actual duration, and difference remain visible without opening the leg-detail drawer. Moving the timeline switches automatically between navigation plans (including scrubbing backwards); gaps outside plans show no active leg.
 - Load **multiple NavAid navigation plan JSON files for one recording**. Each plan has its own leg and cumulative clock.
+- When a waypoint ends an incoming plan and begins an outgoing plan, a later second passage is recognized after a ground stop; stationary time is excluded. Continuous in-flight turns may share one passage. Ambiguous departures require manual passage correction.
 - Plan-versus-actual leg and cumulative time comparisons using each leg's `flightSpeed`, without wind/TAS correction in the planning calculation.
 - Planned GPS track overlay, waypoint passage detection (abeam/closest approach), estimated passage quality, and manual time/skip/reset controls.
 - Planned leg altitude vs **GPS altitude** only; displayed for debrief, **not** as evidence of a regulatory altitude deviation.
