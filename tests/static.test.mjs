@@ -73,6 +73,6 @@ test('initial viewing preferences hide names and disable camera follow', () => {
   assert.match(html, /<input id="showNames" type="checkbox">/);
   assert.match(html, /<input id="follow" type="checkbox">/);
   assert.match(app, /follow=false,lastFrame=0/);
-  assert.doesNotMatch(app, /follow=true;\\$\\('follow'\\)\\.checked=true/);
-  assert.match(nav, /if\\(j===activePlan && \\$\\('showNames'\\)\\.checked\\)/);
+  assert.ok(!app.includes("follow=true;$('follow').checked=true"));
+  assert.ok(nav.includes("if(j===activePlan && $('showNames').checked){"));
 });
