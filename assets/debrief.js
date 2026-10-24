@@ -113,7 +113,8 @@ function sharedBoundaryCandidates(plan,i,previousEnd){
   const nearAgain=closestApproachCandidates(plan,i,after).filter(c=>c.t>after+1000);
   if(crossAgain.length||nearAgain.length){
    // A real abeam crossing wins over proximity-only evidence; the global
-   // navigation matcher then picks the candidate consistent with later legs.   return [...crossAgain,...nearAgain];
+   // navigation matcher then picks the candidate consistent with later legs.
+   return [...crossAgain,...nearAgain];
   }
  }
  // Stationary samples or a break in recorded timestamps imply a stop. If
