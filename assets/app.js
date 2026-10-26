@@ -1,4 +1,4 @@
-// Flight Replay Analyzer v1.5.1
+// Flight Replay Analyzer v1.5.2
 // Browser-only file processing. Map imagery is loaded from the selected external providers.
 // The bundled starter route is synthetic. Do not add private flight logs to the repository.
 
@@ -228,9 +228,17 @@ function drawTrailInterval(cache,startIndex,endIndex){
   item.path.moveTo(pa.x,pa.y);item.path.lineTo(pb.x,pb.y);
   segments++;
  }
- pen.strokeStyle='rgba(2,18,28,.72)';pen.lineWidth=6.6;pen.stroke();
+ // Always paint the outline BEHIND the colored trail, including pixels
+ // from previous incremental draw calls. When a new batch paints its dark
+ // outline in source-over, it covers the color at the old/new batch boundary
+ // and leaves a visible transverse stripe until zoom invalidates the cache.
+ // destination-over preserves all already-painted colored pixels and keeps
+ // the rendered line seamless even when the slider skips dozens of samples.
  pen.lineWidth=4.2;
  for(const item of bands.values()){pen.strokeStyle=item.color;pen.stroke(item.path);}
+ pen.globalCompositeOperation='destination-over';
+ pen.strokeStyle='rgba(2,18,28,.72)';pen.lineWidth=6.6;pen.stroke();
+ pen.globalCompositeOperation='source-over';
  routeTrailPaintedSegments+=segments;
  cache.drawnIndex=endIndex;
 }

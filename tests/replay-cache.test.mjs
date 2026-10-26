@@ -25,3 +25,14 @@ test('UTC clock formatter is reused during frequent replay updates',()=>{
  assert.match(app,/const UTC_TIME_FORMAT=new Intl\.DateTimeFormat/);
  assert.match(app,/return UTC_TIME_FORMAT\.format\(new Date\(ms\)\)/);
 });
+
+test('fast scrubbing never paints new dark outlines over an already-colored trail',()=>{
+ const segment=app.match(/function drawTrailInterval\\([\\s\\S]*?\\n\\}\\nfunction ensureRouteCache\\(/)?.[0];
+ assert.ok(segment,'incremental trail renderer must be present');
+ const fillAt=segment.indexOf('pen.stroke(item.path)');
+ const behindAt=segment.indexOf("pen.globalCompositeOperation='destination-over'");
+ const outlineAt=segment.indexOf('pen.lineWidth=6.6;pen.stroke()');
+ const restoreAt=segment.indexOf("pen.globalCompositeOperation='source-over'");
+ assert.ok(fillAt>=0 && fillAt<behindAt && behindAt<outlineAt && outlineAt<restoreAt,
+   'append the dark outline BEHIND previously colored segments, then reset compositing mode');
+});

@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.5.2 — Seamless GPS trail during fast scrubbing (2026-10-26)
+
+- Paint newly appended trail outlines behind all colored trail pixels instead of over the already-painted prefix. Eliminates dark cross-track seams on fast seeks without invalidating the incremental path cache.
+- Add a regression check for the compositing order and verify repeated forward/backward scrubbing in a browser.
+
+
 ## v1.5.1 — Replay performance optimization (2026-10-26)
 
 - Cache the recorded GPS path as transparent canvas layers. Forward playback paints only new segments; reverse seeks rebuild the prefix when needed.
