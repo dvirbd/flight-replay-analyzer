@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.5.1 — Replay performance optimization (2026-10-26)
+
+- Cache the recorded GPS path as transparent canvas layers. Forward playback paints only new segments; reverse seeks rebuild the prefix when needed.
+- Reuse padded backing canvases while following or panning, avoiding excessive bitmap allocation and redrawing.
+- Cache the altitude profile and redraw only its time marker on each seek.
+- Reuse the UTC time formatter instead of allocating a formatter on every frame.
+- Keep original GPS timestamps, manual corrections, navigation matching, and saved local workspaces unchanged.
+
+
 ## v1.5.0 — Local debrief library & session recovery (2026-10-26)
 
 - Persist the last viewed GPS track, NavAid plans, manual waypoint corrections, selected flight time and map settings in browser IndexedDB; restore on next visit to the same browser/origin.

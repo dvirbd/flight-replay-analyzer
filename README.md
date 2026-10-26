@@ -61,3 +61,7 @@ The replay slider uses an **active-GPS timeline**. A gap of **15 minutes or more
 **Do not publish this site without enabling appropriate access restrictions if you need it to remain private.** A private GitHub repository does not, by itself, make the deployed website private.
 
 Passage times and point classification are algorithmic estimates. GPS altitude is not equivalent to a QNH-corrected altimeter indication. Airports are detected from the bundled aerodrome table; CTR exit/entry is not currently detected. **Not for operational navigation or compliance evaluation.** Chart imagery and waypoint data belong to their respective providers and may be outdated.
+
+## Performance on long recordings
+
+The GPS trail is drawn incrementally into cached canvas layers, and the static altitude profile is cached separately. This avoids re-rendering the full prefix on every replay tick. Viewport changes and backward seeks can still require rebuilding a layer, but routine scrubbing and playback scale to longer tracks. This optimization does not change the stored GPS points or navigation timing logic.

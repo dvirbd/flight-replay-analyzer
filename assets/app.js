@@ -1,4 +1,4 @@
-// Flight Replay Analyzer v1.5.0
+// Flight Replay Analyzer v1.5.1
 // Browser-only file processing. Map imagery is loaded from the selected external providers.
 // The bundled starter route is synthetic. Do not add private flight logs to the repository.
 
@@ -75,7 +75,8 @@ function unmerc(x,y,z=0){const r=256*Math.pow(2,z);const n=Math.PI-2*Math.PI*y/r
 function worldCenter(z=0){return merc(center.lat,center.lon,z);}
 function project(lat,lon){let p=merc(lat,lon,zoom),c=worldCenter(zoom);return {x:dispW/2+p.x-c.x,y:dispH/2+p.y-c.y};}
 function unproject(x,y){let c=worldCenter(zoom);return unmerc(c.x+x-dispW/2,c.y+y-dispH/2,zoom);}
-function formatTime(ms){return new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(ms));}
+const UTC_TIME_FORMAT=new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+function formatTime(ms){return UTC_TIME_FORMAT.format(new Date(ms));}
 function durFormat(ms){let s=Math.max(0,Math.floor(ms/1000));return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,'0')).join(':');}
 function hav(a,b,c,d){const dlat=(c-a)*DEG,dlon=(d-b)*DEG;const v=Math.sin(dlat/2)**2+Math.cos(a*DEG)*Math.cos(c*DEG)*Math.sin(dlon/2)**2;return 2*EARTH*Math.asin(Math.sqrt(v));}
 function clamp(v,min,max){return Math.max(min,Math.min(max,v));}
@@ -181,35 +182,132 @@ function drawOfflineGrid(){ctx.fillStyle='#142a44';ctx.fillRect(0,0,dispW,dispH)
  for(let lat=Math.ceil(b.lat/step)*step;lat<a.lat;lat+=step){let y=project(lat,mid.lon).y;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(dispW,y);ctx.stroke();ctx.fillText(lat.toFixed(2)+'°N',8,y-3);}
  for(let lon=Math.ceil(a.lon/step)*step;lon<b.lon;lon+=step){let x=project(mid.lat,lon).x;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,dispH);ctx.stroke();ctx.fillText(lon.toFixed(2)+'°E',x+3,16);}
 }
+// Cache the completed GPS trail in padded, transparent canvases. Repainting a
+// 50,000-point route at every timeline tick is quadratic over a full replay.
+// Panning/following uses a cheap image offset until the camera leaves the pad.
+// Backward seeks rebuild once; forward playback only paints *new* GPS legs.
+const ROUTE_PAD=256;
+let routeWorld=[],routeCache=null,routeLayerPool=null,routeCacheRebuilds=0,routeTrailPaintedSegments=0;
+function resetRouteCache(){routeCache=null;}
+function makeRouteLayer(width,height){
+ const layer=document.createElement('canvas');
+ // 1x cached raster keeps memory bounded on high-DPI phones. The aircraft icon
+ // and waypoint labels remain sharp because they draw on the main canvas.
+ layer.width=Math.ceil(width);layer.height=Math.ceil(height);
+ const pen=layer.getContext('2d');pen.translate(ROUTE_PAD,ROUTE_PAD);
+ pen.lineJoin='round';pen.lineCap='round';
+ return {layer,pen};
+}
+function trackProjectionForView(origin){
+ const scale=2**zoom;
+ return routeWorld.map(p=>({x:dispW/2+(p.x-origin.x)*scale,y:dispH/2+(p.y-origin.y)*scale}));
+}
+function segmentVisible(a,b,cache){
+ const padding=ROUTE_PAD+9;
+ return !(Math.max(a.x,b.x)<-padding||Math.min(a.x,b.x)>dispW+padding||
+   Math.max(a.y,b.y)<-padding||Math.min(a.y,b.y)>dispH+padding);
+}
+function drawTrailInterval(cache,startIndex,endIndex){
+ if(endIndex<=startIndex)return;
+ const pen=cache.flown.pen,pts=cache.points;
+ pen.beginPath();let segments=0;
+ const bands=new Map();
+ for(let i=Math.max(1,startIndex+1);i<=endIndex;i++){
+  const a=TRACK[i-1],b=TRACK[i];
+  if(b.segmentStart||replayAxis.isCut(a.t,b.t))continue;
+  const pa=pts[i-1],pb=pts[i];
+  if(!segmentVisible(pa,pb,cache))continue;
+  pen.moveTo(pa.x,pa.y);pen.lineTo(pb.x,pb.y);
+  const altitude=Number.isFinite(a.alt)&&Number.isFinite(b.alt)?(a.alt+b.alt)/2:null;
+  const bucket=altitude===null?'unknown':Math.round(clamp((altitude-ALT_MIN)/ALT_RANGE,0,1)*48);
+  let item=bands.get(bucket);
+  if(!item){
+   item={path:new Path2D(),color:bucket==='unknown'?altColor(null):altColor(ALT_MIN+bucket/48*ALT_RANGE)};
+   bands.set(bucket,item);
+  }
+  item.path.moveTo(pa.x,pa.y);item.path.lineTo(pb.x,pb.y);
+  segments++;
+ }
+ pen.strokeStyle='rgba(2,18,28,.72)';pen.lineWidth=6.6;pen.stroke();
+ pen.lineWidth=4.2;
+ for(const item of bands.values()){pen.strokeStyle=item.color;pen.stroke(item.path);}
+ routeTrailPaintedSegments+=segments;
+ cache.drawnIndex=endIndex;
+}
+function ensureRouteCache(){
+ const centerWorld=merc(center.lat,center.lon,0),scale=2**zoom;
+ const offset=routeCache?{x:(routeCache.origin.x-centerWorld.x)*scale,y:(routeCache.origin.y-centerWorld.y)*scale}:null;
+ const stale=!routeCache||routeCache.track!==TRACK||routeCache.width!==dispW||
+  routeCache.height!==dispH||routeCache.zoom!==zoom||!offset||
+  Math.abs(offset.x)>ROUTE_PAD*.7||Math.abs(offset.y)>ROUTE_PAD*.7;
+ if(stale){
+  const cw=dispW+2*ROUTE_PAD,ch=dispH+2*ROUTE_PAD;
+  // Reuse large backing canvases when only the camera center/zoom changes.
+  // Allocating two multi-megabyte bitmaps on each seek creates GC pauses.
+  let whole,flown;
+  if(routeLayerPool && routeLayerPool.width===cw && routeLayerPool.height===ch){
+   ({whole,flown}=routeLayerPool);
+   whole.pen.clearRect(-ROUTE_PAD,-ROUTE_PAD,cw,ch);
+   flown.pen.clearRect(-ROUTE_PAD,-ROUTE_PAD,cw,ch);
+  }else{
+   whole=makeRouteLayer(cw,ch);flown=makeRouteLayer(cw,ch);
+   routeLayerPool={width:cw,height:ch,whole,flown};
+  }
+  const projected=trackProjectionForView(centerWorld);
+  const cache={track:TRACK,width:dispW,height:dispH,zoom,origin:centerWorld,
+   whole,flown,points:projected,drawnIndex:0};
+  const pen=whole.pen;
+  pen.beginPath();let started=false;
+  for(let i=0;i<projected.length;i++){
+   const p=projected[i],a=TRACK[i];
+   if(!started||a.segmentStart||(i>0&&replayAxis.isCut(TRACK[i-1].t,a.t)))
+    {pen.moveTo(p.x,p.y);started=true;}
+   else pen.lineTo(p.x,p.y);
+  }
+  pen.strokeStyle='rgba(255,183,107,.34)';pen.lineWidth=3;pen.stroke();
+  routeCache=cache;routeCacheRebuilds++;
+ }
+ return routeCache;
+}
 function drawRoute(pos){
  if(TRACK.length<2)return;
- const whole=$('showWholeTrack').checked;
- ctx.lineJoin='round';ctx.lineCap='round';
- if(whole){
-  ctx.beginPath();let started=false;
-  for(let i=0;i<TRACK.length;i++){const a=TRACK[i],p=project(a.lat,a.lon);if(!started||a.segmentStart||(i>0&&replayAxis.isCut(TRACK[i-1].t,a.t))){ctx.moveTo(p.x,p.y);started=true;}else ctx.lineTo(p.x,p.y);}
-  ctx.strokeStyle='rgba(255,183,107,.34)';ctx.lineWidth=3;ctx.stroke();
- }
- const lastIndex=findSegment(at),flown=TRACK.slice(0,lastIndex+1);
- if(flown.length && at>flown.at(-1).t && lastIndex<TRACK.length-1 && !TRACK[lastIndex+1].segmentStart && !replayAxis.isCut(TRACK[lastIndex].t,TRACK[lastIndex+1].t)) flown.push({...pos,t:at});
- if(flown.length>=2){
-   ctx.beginPath();let started=false;
-   for(let i=0;i<flown.length;i++){const p=flown[i],pt=project(p.lat,p.lon);if(!started||p.segmentStart||(i>0&&replayAxis.isCut(flown[i-1].t,p.t))){ctx.moveTo(pt.x,pt.y);started=true;}else ctx.lineTo(pt.x,pt.y);}
-   ctx.strokeStyle='rgba(2,18,28,.72)';ctx.lineWidth=6.6;ctx.stroke();
-   for(let j=1;j<flown.length;j++){
-     const a=flown[j-1],b=flown[j];if(b.segmentStart||replayAxis.isCut(a.t,b.t))continue;
-     const pa=project(a.lat,a.lon),pb=project(b.lat,b.lon);
-     ctx.beginPath();ctx.moveTo(pa.x,pa.y);ctx.lineTo(pb.x,pb.y);
-     const alt=(Number.isFinite(a.alt)&&Number.isFinite(b.alt))?(a.alt+b.alt)/2:null;
-     ctx.strokeStyle=altColor(alt);ctx.lineWidth=4.2;ctx.shadowColor='rgba(4,24,38,.45)';ctx.shadowBlur=3;ctx.stroke();
-   }
-   ctx.shadowBlur=0;
+ const cache=ensureRouteCache();
+ const upto=findSegment(at);
+ if(upto<cache.drawnIndex){cache.flown.pen.clearRect(-ROUTE_PAD,-ROUTE_PAD,
+  dispW+2*ROUTE_PAD,dispH+2*ROUTE_PAD);cache.drawnIndex=0;}
+ if(upto>cache.drawnIndex)drawTrailInterval(cache,cache.drawnIndex,upto);
+ const currentWorld=merc(center.lat,center.lon,0),scale=2**zoom;
+ const left=-ROUTE_PAD+(cache.origin.x-currentWorld.x)*scale;
+ const top=-ROUTE_PAD+(cache.origin.y-currentWorld.y)*scale;
+ if($('showWholeTrack').checked)ctx.drawImage(cache.whole.layer,left,top);
+ ctx.drawImage(cache.flown.layer,left,top);
+ // The fractional section from the last GPS sample to the aircraft is small
+ // and drawn live, while the full flown prefix comes from the cached layer.
+ if(upto<TRACK.length-1 && at>TRACK[upto].t && !TRACK[upto+1].segmentStart &&
+    !replayAxis.isCut(TRACK[upto].t,TRACK[upto+1].t)){
+  const p=project(pos.lat,pos.lon);
+  // Cached coordinate space includes a translated canvas origin. Overlay on
+  // the *main* canvas at actual viewport coordinates.
+  const prior=project(TRACK[upto].lat,TRACK[upto].lon);
+  ctx.beginPath();ctx.moveTo(prior.x,prior.y);ctx.lineTo(p.x,p.y);
+  ctx.strokeStyle='rgba(2,18,28,.72)';ctx.lineWidth=6.6;ctx.stroke();
+  ctx.strokeStyle=altColor(Number.isFinite(pos.alt)?pos.alt:null);ctx.lineWidth=4.2;ctx.stroke();
  }
  const start=project(TRACK[0].lat,TRACK[0].lon),end=project(TRACK.at(-1).lat,TRACK.at(-1).lon);
- for(const [p,col] of [[start,'#65dcca'],[end,'#ffc67f']]){ctx.beginPath();ctx.arc(p.x,p.y,5.5,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle='#071222';ctx.stroke();}
+ for(const [p,col] of [[start,'#65dcca'],[end,'#ffc67f']]){
+  ctx.beginPath();ctx.arc(p.x,p.y,5.5,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();
+  ctx.lineWidth=1.5;ctx.strokeStyle='#071222';ctx.stroke();
+ }
  const cur=project(pos.lat,pos.lon);
- ctx.save();ctx.translate(cur.x,cur.y);ctx.rotate((pos.hdg||0)*DEG);ctx.fillStyle='#fff';ctx.strokeStyle='#082135';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-16);ctx.lineTo(6,-1);ctx.lineTo(13,4);ctx.lineTo(13,9);ctx.lineTo(3,6);ctx.lineTo(3,12);ctx.lineTo(7,15);ctx.lineTo(-7,15);ctx.lineTo(-3,12);ctx.lineTo(-3,6);ctx.lineTo(-13,9);ctx.lineTo(-13,4);ctx.lineTo(-6,-1);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+ ctx.save();ctx.translate(cur.x,cur.y);ctx.rotate((pos.hdg||0)*DEG);
+ ctx.fillStyle='#fff';ctx.strokeStyle='#082135';ctx.lineWidth=2;
+ ctx.beginPath();ctx.moveTo(0,-16);ctx.lineTo(6,-1);ctx.lineTo(13,4);
+ ctx.lineTo(13,9);ctx.lineTo(3,6);ctx.lineTo(3,12);ctx.lineTo(7,15);
+ ctx.lineTo(-7,15);ctx.lineTo(-3,12);ctx.lineTo(-3,6);ctx.lineTo(-13,9);
+ ctx.lineTo(-13,4);ctx.lineTo(-6,-1);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
 }
+// Non-sensitive counters used for automated performance regression tests.
+window.replayPerformanceStats=()=>({routeCacheRebuilds,routeTrailPaintedSegments,routeDrawnIndex:routeCache?.drawnIndex??0});
 
 function drawPoints(pos){
  let nearest=null,nd=Infinity;for(const p of POINTS){let dist=hav(pos.lat,pos.lon,p.lat,p.lng);if(dist<nd){nd=dist;nearest=p;}}
@@ -281,21 +379,60 @@ function fitTrack(){let south=90,north=-90,west=180,east=-180;for(const p of TRA
 function fitBounds(south,west,north,east){const p=merc(north,west,0),q=merc(south,east,0);const spanX=Math.max(1,q.x-p.x),spanY=Math.max(1,q.y-p.y);
  zoom=Math.max(2,Math.min(16,Math.log2(Math.min(Math.max(100,dispW-110)/spanX,Math.max(100,dispH-110)/spanY))));center=unmerc((p.x+q.x)/2,(p.y+q.y)/2,0);queueDraw();}
 function zoomAt(newZoom,screenX,screenY){const before=unproject(screenX,screenY);zoom=Math.max(5,Math.min(18.5,newZoom));const after=unproject(screenX,screenY);const c=merc(center.lat,center.lon,zoom);const a=merc(before.lat,before.lon,zoom),b=merc(after.lat,after.lon,zoom);center=unmerc(c.x+(a.x-b.x),c.y+(a.y-b.y),zoom);queueDraw();}
-function resize(){dpr=Math.min(window.devicePixelRatio||1,2);dispW=Math.max(1,canvas.clientWidth);dispH=Math.max(1,canvas.clientHeight);canvas.width=Math.floor(dispW*dpr);canvas.height=Math.floor(dispH*dpr);chartCanvas.width=canvas.width;chartCanvas.height=canvas.height;profile.width=Math.floor(profile.clientWidth*dpr);profile.height=Math.floor(profile.clientHeight*dpr);queueDraw();drawProfile();}
+let profileBackground=null;
+function resize(){
+ dpr=Math.min(window.devicePixelRatio||1,2);
+ dispW=Math.max(1,canvas.clientWidth);dispH=Math.max(1,canvas.clientHeight);
+ canvas.width=Math.floor(dispW*dpr);canvas.height=Math.floor(dispH*dpr);
+ chartCanvas.width=canvas.width;chartCanvas.height=canvas.height;
+ profile.width=Math.floor(profile.clientWidth*dpr);profile.height=Math.floor(profile.clientHeight*dpr);
+ resetRouteCache();profileBackground=null;queueDraw();drawProfile();
+}
+function makeProfileBackground(){
+ const w=profile.clientWidth,h=profile.clientHeight;
+ const layer=document.createElement('canvas');
+ layer.width=profile.width;layer.height=profile.height;
+ const pen=layer.getContext('2d');pen.setTransform(dpr,0,0,dpr,0,0);
+ if(!hasAltitudes){
+  pen.fillStyle='#aebed1';pen.font='12px system-ui';pen.textAlign='center';
+  pen.fillText('אין נתוני גובה בקובץ',w/2,h/2);
+  return layer;
+ }
+ const max=ALT_MAX+Math.max(10,ALT_RANGE*.04),min=Math.min(0,ALT_MIN)-Math.max(5,ALT_RANGE*.02);
+ const range=Math.max(1,max-min),pad=8;
+ const X=t=>pad+replayAxis.progressAtRaw(t)*(w-2*pad),Y=a=>h-pad-(a-min)/range*(h-2*pad);
+ pen.lineWidth=1;pen.strokeStyle='#365171';
+ for(let i=1;i<=3;i++){let y=pad+(h-2*pad)*i/4;pen.beginPath();pen.moveTo(pad,y);pen.lineTo(w-pad,y);pen.stroke();}
+ let active=false;pen.beginPath();
+ for(let i=0;i<TRACK.length;i++){
+  const p=TRACK[i];if(!Number.isFinite(p.alt)){active=false;continue;}
+  if(!active||p.segmentStart||(i>0&&replayAxis.isCut(TRACK[i-1].t,p.t)))
+   {pen.moveTo(X(p.t),Y(p.alt));active=true;}
+  else pen.lineTo(X(p.t),Y(p.alt));
+ }
+ pen.lineWidth=2;pen.strokeStyle='#60e4cf';pen.stroke();
+ for(const cut of replayAxis.cuts){
+  const x=X(cut.start);pen.strokeStyle='#ffca78';pen.lineWidth=2;pen.setLineDash([3,3]);
+  pen.beginPath();pen.moveTo(x,pad);pen.lineTo(x,h-pad);pen.stroke();pen.setLineDash([]);
+ }
+ return layer;
+}
 function drawProfile(){
  const w=profile.clientWidth,h=profile.clientHeight;
+ if(!profileBackground)profileBackground=makeProfileBackground();
  pctx.setTransform(dpr,0,0,dpr,0,0);pctx.clearRect(0,0,w,h);
- if(!hasAltitudes){pctx.fillStyle='#aebed1';pctx.font='12px system-ui';pctx.textAlign='center';pctx.fillText('אין נתוני גובה בקובץ',w/2,h/2);return;}
- const max=ALT_MAX+Math.max(10,ALT_RANGE*.04),min=Math.min(0,ALT_MIN)-Math.max(5,ALT_RANGE*.02),range=Math.max(1,max-min),pad=8;
+ pctx.drawImage(profileBackground,0,0,w,h);
+ if(!hasAltitudes)return;
+ const pad=8,max=ALT_MAX+Math.max(10,ALT_RANGE*.04),
+       min=Math.min(0,ALT_MIN)-Math.max(5,ALT_RANGE*.02),range=Math.max(1,max-min);
  const X=t=>pad+replayAxis.progressAtRaw(t)*(w-2*pad),Y=a=>h-pad-(a-min)/range*(h-2*pad);
- pctx.lineWidth=1;pctx.strokeStyle='#365171';for(let i=1;i<=3;i++){let y=pad+(h-2*pad)*i/4;pctx.beginPath();pctx.moveTo(pad,y);pctx.lineTo(w-pad,y);pctx.stroke();}
- let active=false;pctx.beginPath();for(let i=0;i<TRACK.length;i++){const p=TRACK[i];if(!Number.isFinite(p.alt)){active=false;continue;}if(!active||p.segmentStart||(i>0&&replayAxis.isCut(TRACK[i-1].t,p.t))){pctx.moveTo(X(p.t),Y(p.alt));active=true;}else pctx.lineTo(X(p.t),Y(p.alt));}
- pctx.lineWidth=2;pctx.strokeStyle='#60e4cf';pctx.stroke();
- // Dashed separators in the height profile are aligned with the timeline cuts.
- for(const cut of replayAxis.cuts){const x=X(cut.start);pctx.strokeStyle='#ffca78';pctx.lineWidth=2;pctx.setLineDash([3,3]);pctx.beginPath();pctx.moveTo(x,pad);pctx.lineTo(x,h-pad);pctx.stroke();pctx.setLineDash([]);}
- const a=currentState(at);if(Number.isFinite(a.alt)){pctx.fillStyle='#ffc277';pctx.beginPath();pctx.arc(X(at),Y(a.alt),4,0,Math.PI*2);pctx.fill();}
+ const a=currentState(at);
+ if(Number.isFinite(a.alt)){
+  pctx.fillStyle='#ffc277';pctx.beginPath();pctx.arc(X(at),Y(a.alt),4,0,Math.PI*2);pctx.fill();
+ }
  pctx.strokeStyle='#ffc27799';pctx.beginPath();pctx.moveTo(X(at),pad);pctx.lineTo(X(at),h-pad);pctx.stroke();
 }
+
 function togglePlay(){playing=!playing;$('play').textContent=playing?'⏸ השהה':'▶ נגן';}
 function setTime(t){at=Math.max(t0,Math.min(t1,t));if(follow){let p=currentState(at);center={lat:p.lat,lon:p.lon};}if(typeof window.navOnReplayTimeChange==='function')window.navOnReplayTimeChange(at);queueDraw();drawProfile();}
 function loop(ts){if(!lastFrame)lastFrame=ts;const delta=Math.min(120,ts-lastFrame);lastFrame=ts;if(playing){setTime(replayAxis.axisToRaw(replayAxis.rawToAxis(at)+delta*speed));if(at>=t1){playing=false;$('play').textContent='▶ נגן';}}requestAnimationFrame(loop);}
@@ -424,6 +561,7 @@ function applyFlight(data,displayName){
  activeFlightSource=data;
  const first=data.points[0],last=data.points.at(-1);
  TRACK=data.points;t0=first.t;t1=last.t;duration=Math.max(1,t1-t0);replayAxis=FlightTimeAxis.createTimeAxis(TRACK);renderReplayCuts();
+ routeWorld=TRACK.map(p=>merc(p.lat,p.lon,0));resetRouteCache();profileBackground=null;
  let alts=TRACK.filter(p=>Number.isFinite(p.alt)).map(p=>p.alt);
  hasAltitudes=alts.length>0;hasAccuracies=data.accuracyCount>0;hasRealTimes=!data.synthetic;
  ALT_MIN=hasAltitudes?alts.reduce((a,b)=>Math.min(a,b),Infinity):0;ALT_MAX=hasAltitudes?alts.reduce((a,b)=>Math.max(a,b),-Infinity):1;ALT_RANGE=Math.max(1,ALT_MAX-ALT_MIN);
