@@ -10,6 +10,7 @@ const siteFiles = [
   'assets/app.js',
   'assets/debrief.js',
   'assets/report.js',
+  'assets/storage.js',
 ];
 const output = 'dist';
 await rm(output, { recursive: true, force: true });

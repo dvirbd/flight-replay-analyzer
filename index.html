@@ -8,6 +8,17 @@
 <body>
 <div class="shell">
 <aside class="sidebar">
+  <section class="panel localLibrary" aria-label="ספריית תחקירים מקומית">
+    <h2>▣ התחקירים שלי <small class="muted">מקומי בלבד</small></h2>
+    <label class="field"><span>שם התחקיר הנוכחי</span><input id="workspaceName" type="text" maxlength="100" placeholder="למשל ראש פינה וחיפה · 24.10.2026" autocomplete="off"></label>
+    <div class="row workspaceActions"><button id="workspaceSave" class="primary" type="button">שמור בספרייה</button><button id="workspaceSaveCopy" type="button">שמור כחדש</button></div>
+    <label class="field"><span>תחקירים שמורים בדפדפן הזה</span><select id="workspaceSelect" aria-label="בחר תחקיר שמור"><option value="">אין תחקירים שמורים</option></select></label>
+    <div class="row workspaceActions"><button id="workspaceOpen" type="button">פתח</button><button id="workspaceDelete" type="button">מחק</button></div>
+    <div class="row workspaceActions"><button id="workspaceExport" type="button">↓ ייצוא חבילה</button><button id="workspaceImport" type="button">↑ טעינת חבילה</button></div>
+    <input id="workspaceFile" type="file" accept=".json,.debrief.json,application/json" hidden>
+    <div id="workspaceStatus" class="muted small" role="status" aria-live="polite">טוען ספרייה מקומית…</div>
+    <p class="muted small workspaceHint">התחקיר האחרון וההגדרות נשמרים אוטומטית בדפדפן זה. לא מועלה לענן. לנייד או לדפדפן אחר — ייצא חבילה.</p>
+  </section>
   <section class="panel importPanel">
     <div class="row spread"><div class="titleLoad">✈ קובץ טיסה</div><button id="openFile" class="primary" type="button">＋ פתח JSON / GPX</button></div>
     <input id="flightFile" type="file" accept=".json,.gpx,application/json,application/gpx+xml,text/xml,application/xml" hidden>
@@ -128,4 +139,5 @@
 <script src="assets/app.js" defer></script>
 <script src="assets/debrief.js" defer></script>
 <script src="assets/report.js" defer></script>
+<script src="assets/storage.js" defer></script>
 </body></html>

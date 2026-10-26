@@ -224,3 +224,13 @@ hr{border:0;height:1px;background:var(--border);margin:12px 0}.notice{border:1px
 
 /* PDF report action and fixed UTC timezone indicator. */
 .utcTag{font-size:10px;font-weight:700;letter-spacing:.08em;opacity:.75;direction:ltr}#exportNavPdf{border:1px solid #51a5ab;background:#103b49;color:#e8f9f9;font-weight:700;flex:1}#exportNavPdf:hover{background:#1e5261}#reportMessage{padding-top:4px}
+
+/* Locally saved flight + NavAid plan bundles. */
+.localLibrary{border-color:#31546a;background:linear-gradient(135deg,#132844,#101e35)}
+.localLibrary h2{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.localLibrary .field{display:flex;flex-direction:column;gap:4px;margin:7px 0}
+.localLibrary input[type=text],.localLibrary select{width:100%;min-width:0;padding:9px;border:1px solid var(--border);border-radius:7px;background:#0b162c;color:var(--txt)}
+.localLibrary .workspaceActions{display:flex;gap:6px;margin:7px 0}
+.localLibrary .workspaceActions button{flex:1;min-width:0;white-space:nowrap;font-size:12px}
+.localLibrary .workspaceHint{margin:6px 0 0;line-height:1.5}
+#workspaceStatus{margin-top:7px;min-height:1.4em;overflow-wrap:anywhere}

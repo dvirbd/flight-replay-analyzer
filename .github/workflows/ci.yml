@@ -13,6 +13,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check assets/time-axis.js
+          node --check assets/storage.js
           node --check assets/app.js
           node --check assets/cvfr-points.js
           node --check assets/debrief.js

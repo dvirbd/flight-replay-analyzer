@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.5.0 — Local debrief library & session recovery (2026-10-26)
+
+- Persist the last viewed GPS track, NavAid plans, manual waypoint corrections, selected flight time and map settings in browser IndexedDB; restore on next visit to the same browser/origin.
+- Save named, independent debrief sessions; reopen, update, duplicate or delete.
+- Export/import a portable `.debrief.json` containing the full editable GPS and navigation plans. No backend upload.
+- Mirror visual preferences to localStorage and warn about browser data eviction / sensitive exports.
+
+
 ## v1.4.0 — Export shareable PDF and use UTC everywhere (2026-10-24)
 
 - Add local browser print-to-PDF report for all currently loaded navigation plans; no upload or third-party PDF service.

@@ -1,4 +1,4 @@
-// Flight Replay Analyzer v1.4.0
+// Flight Replay Analyzer v1.5.0
 // Browser-only file processing. Map imagery is loaded from the selected external providers.
 // The bundled starter route is synthetic. Do not add private flight logs to the repository.
 
@@ -61,6 +61,7 @@ let t0=TRACK[0].t,t1=TRACK.at(-1).t,duration=t1-t0;
 let replayAxis=FlightTimeAxis.createTimeAxis(TRACK);
 let ALT_MIN=0,ALT_MAX=1,ALT_RANGE=1,hasAltitudes=true,hasAccuracies=true,hasRealTimes=true;
 let flightTitle="מסלול הדגמה סינתטי";
+let activeFlightSource=null;
 let at=t0,playing=false,speed=60,follow=false,lastFrame=0;
 let zoom=10,center={lat:32.78,lon:35.23};
 let dpr=1,dispW=1,dispH=1,selected=null,lastPos=null;
@@ -298,8 +299,8 @@ function drawProfile(){
 function togglePlay(){playing=!playing;$('play').textContent=playing?'⏸ השהה':'▶ נגן';}
 function setTime(t){at=Math.max(t0,Math.min(t1,t));if(follow){let p=currentState(at);center={lat:p.lat,lon:p.lon};}if(typeof window.navOnReplayTimeChange==='function')window.navOnReplayTimeChange(at);queueDraw();drawProfile();}
 function loop(ts){if(!lastFrame)lastFrame=ts;const delta=Math.min(120,ts-lastFrame);lastFrame=ts;if(playing){setTime(replayAxis.axisToRaw(replayAxis.rawToAxis(at)+delta*speed));if(at>=t1){playing=false;$('play').textContent='▶ נגן';}}requestAnimationFrame(loop);}
-const sel=$('basemap'),chartSel=$('chart');sel.addEventListener('change',()=>{base=sel.value;baselineFallback=false;queueDraw();});chartSel.addEventListener('change',()=>{chartAutoOff=false;chart=chartSel.value;queueDraw();});$('chartOpacity').addEventListener('input',e=>{opacity=Number(e.target.value)/100;$('opacityValue').textContent=e.target.value+'%';queueDraw();});
-$('chartQuality').addEventListener('change',()=>{queueDraw();});
+const sel=$('basemap'),chartSel=$('chart');sel.addEventListener('change',()=>{base=sel.value;baselineFallback=false;queueDraw();window.workspaceNotifyChange?.();});chartSel.addEventListener('change',()=>{chartAutoOff=false;chart=chartSel.value;queueDraw();window.workspaceNotifyChange?.();});$('chartOpacity').addEventListener('input',e=>{opacity=Number(e.target.value)/100;$('opacityValue').textContent=e.target.value+'%';queueDraw();window.workspaceNotifyChange?.();});
+$('chartQuality').addEventListener('change',()=>{queueDraw();window.workspaceNotifyChange?.();});
 function setMenu(name,open){
  const panel=$(name+'Panel'),btn=$(name+'Toggle');
  panel.hidden=!open;btn.setAttribute('aria-expanded',String(open));
@@ -314,18 +315,18 @@ document.addEventListener('pointerdown',e=>{
  if(!e.target.closest('.menuShell'))closeMenus();
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenus();});
-for(const id of ['showPoints','showNames','showWholeTrack'])$(id).addEventListener('change',queueDraw);
-$('play').onclick=togglePlay;$('restart').onclick=()=>{playing=false;$('play').textContent='▶ נגן';setTime(t0);};$('speed').onchange=e=>{speed=Number(e.target.value);};$('timeline').oninput=e=>setTime(replayAxis.rawAtProgress(Number(e.target.value)/1000));
-$('follow').onchange=e=>{follow=e.target.checked;};$('fitTrack').onclick=fitTrack;$('zoomIn').onclick=()=>zoomAt(zoom+.8,dispW/2,dispH/2);$('zoomOut').onclick=()=>zoomAt(zoom-.8,dispW/2,dispH/2);
+for(const id of ['showPoints','showNames','showWholeTrack'])$(id).addEventListener('change',()=>{queueDraw();window.workspaceNotifyChange?.();});
+$('play').onclick=togglePlay;$('restart').onclick=()=>{playing=false;$('play').textContent='▶ נגן';setTime(t0);};$('speed').onchange=e=>{speed=Number(e.target.value);window.workspaceNotifyChange?.();};$('timeline').oninput=e=>setTime(replayAxis.rawAtProgress(Number(e.target.value)/1000));
+$('follow').onchange=e=>{follow=e.target.checked;window.workspaceNotifyChange?.();};$('fitTrack').onclick=()=>{fitTrack();window.workspaceNotifyChange?.();};$('zoomIn').onclick=()=>{zoomAt(zoom+.8,dispW/2,dispH/2);window.workspaceNotifyChange?.();};$('zoomOut').onclick=()=>{zoomAt(zoom-.8,dispW/2,dispH/2);window.workspaceNotifyChange?.();};
 const options=$('pointOptions');POINTS.forEach(p=>{let o=document.createElement('option');o.value=p.code;o.label=p.he;options.appendChild(o);});
-function findPoint(){const s=$('search').value.trim().toLocaleLowerCase('he-IL');if(!s)return;const p=POINTS.find(p=>p.code.toLowerCase()===s||p.he===s)||POINTS.find(p=>p.he.includes(s)||p.code.toLowerCase().includes(s));if(!p){$('findStatus').textContent='לא נמצאה נקודה.';return;}selected=p;center={lat:p.lat,lon:p.lng};zoom=Math.max(zoom,11);showInfo(p);$('findStatus').textContent=`נמצאה ${p.code} · ${p.he}`;queueDraw();}
+function findPoint(){const s=$('search').value.trim().toLocaleLowerCase('he-IL');if(!s)return;const p=POINTS.find(p=>p.code.toLowerCase()===s||p.he===s)||POINTS.find(p=>p.he.includes(s)||p.code.toLowerCase().includes(s));if(!p){$('findStatus').textContent='לא נמצאה נקודה.';return;}selected=p;center={lat:p.lat,lon:p.lng};zoom=Math.max(zoom,11);showInfo(p);$('findStatus').textContent=`נמצאה ${p.code} · ${p.he}`;queueDraw();window.workspaceNotifyChange?.();}
 $('find').onclick=findPoint;$('search').addEventListener('keydown',e=>{if(e.key==='Enter')findPoint();});
 function showInfo(p){$('info').style.display='block';$('infoBody').innerHTML=`<b>${p.code}</b> — ${p.he}<div class="muted">${p.type} · ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</div>`;}
 $('closeInfo').onclick=()=>{$('info').style.display='none';selected=null;queueDraw();};
-canvas.addEventListener('wheel',e=>{e.preventDefault();const r=canvas.getBoundingClientRect();zoomAt(zoom+(e.deltaY<0?.6:-.6),e.clientX-r.left,e.clientY-r.top);},{passive:false});
+canvas.addEventListener('wheel',e=>{e.preventDefault();const r=canvas.getBoundingClientRect();zoomAt(zoom+(e.deltaY<0?.6:-.6),e.clientX-r.left,e.clientY-r.top);window.workspaceNotifyChange?.();},{passive:false});
 canvas.addEventListener('pointerdown',e=>{if(e.button!==0&&e.pointerType==='mouse')return;dragging=true;moved=false;dragPos={x:e.clientX,y:e.clientY};startCenter=merc(center.lat,center.lon,zoom);canvas.classList.add('dragging');canvas.setPointerCapture(e.pointerId);});
 canvas.addEventListener('pointermove',e=>{if(!dragging)return;const dx=e.clientX-dragPos.x,dy=e.clientY-dragPos.y;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;if(moved){center=unmerc(startCenter.x-dx,startCenter.y-dy,zoom);follow=false;$('follow').checked=false;queueDraw();}});
-canvas.addEventListener('pointerup',e=>{if(!dragging)return;dragging=false;canvas.classList.remove('dragging');if(!moved){let q=canvas.getBoundingClientRect(),x=e.clientX-q.left,y=e.clientY-q.top,near=null,dist=16;for(const p of POINTS){let pt=project(p.lat,p.lng),d=Math.hypot(x-pt.x,y-pt.y);if(d<dist){dist=d;near=p;}}if(near){selected=near;showInfo(near);queueDraw();}}});
+canvas.addEventListener('pointerup',e=>{if(!dragging)return;dragging=false;window.workspaceNotifyChange?.();canvas.classList.remove('dragging');if(!moved){let q=canvas.getBoundingClientRect(),x=e.clientX-q.left,y=e.clientY-q.top,near=null,dist=16;for(const p of POINTS){let pt=project(p.lat,p.lng),d=Math.hypot(x-pt.x,y-pt.y);if(d<dist){dist=d;near=p;}}if(near){selected=near;showInfo(near);queueDraw();}}});
 canvas.addEventListener('pointercancel',()=>{dragging=false;canvas.classList.remove('dragging');});
 profile.addEventListener('click',e=>{let r=profile.getBoundingClientRect(),f=Math.max(0,Math.min(1,(e.clientX-r.left-8)/(r.width-16)));setTime(replayAxis.rawAtProgress(f));});
 window.addEventListener('resize',resize);
@@ -420,6 +421,7 @@ function parseGPXFile(text,filename){
  return normalizeRaw(raw,title||filename.replace(/\.gpx$/i,''),'GPX');
 }
 function applyFlight(data,displayName){
+ activeFlightSource=data;
  const first=data.points[0],last=data.points.at(-1);
  TRACK=data.points;t0=first.t;t1=last.t;duration=Math.max(1,t1-t0);replayAxis=FlightTimeAxis.createTimeAxis(TRACK);renderReplayCuts();
  let alts=TRACK.filter(p=>Number.isFinite(p.alt)).map(p=>p.alt);
@@ -448,6 +450,7 @@ function applyFlight(data,displayName){
  // Preserve the viewer's follow preference when a different flight is loaded.
  selected=null;$('info').style.display='none';$('search').value='';$('findStatus').textContent='חיפוש לפי קוד באנגלית או שם בעברית';
  setImportError('');fitTrack();setTime(t0);drawProfile();if(typeof window.navApplyFlight==='function')window.navApplyFlight(data);
+ window.workspaceNotifyChange?.();
 }
 async function importFile(file){
  if(!file)return;
@@ -458,7 +461,8 @@ async function importFile(file){
    const content=await file.text();
    if(/\.json$/i.test(file.name)&&typeof window.navMaybeImportPlan==='function'&&window.navMaybeImportPlan(content,file.name))return;
    const data=/\.gpx$/i.test(file.name)?parseGPXFile(content,file.name):parseJSONFile(content,file.name);
-   applyFlight(data,file.name);
+   window.workspaceForgetSelected?.();
+   applyFlight(data,file.name);window.workspaceUseFlightName?.();
  }catch(err){setImportError('לא ניתן לטעון את הקובץ: '+(err?.message||String(err)));}
  finally{openFileBtn.disabled=false;openFileBtn.textContent='＋ פתח JSON / GPX';fileInput.value='';}
 }
@@ -469,6 +473,34 @@ document.addEventListener('dragenter',e=>{if(!e.dataTransfer?.types?.includes('F
 document.addEventListener('dragover',e=>{if(!e.dataTransfer?.types?.includes('Files'))return;e.preventDefault();e.dataTransfer.dropEffect='copy';});
 document.addEventListener('dragleave',e=>{e.preventDefault();dragDepth=Math.max(0,dragDepth-1);if(dragDepth===0)$('dropCover').hidden=true;});
 document.addEventListener('drop',e=>{e.preventDefault();dragDepth=0;$('dropCover').hidden=true;importFile(e.dataTransfer?.files?.[0]);});
-$('loadDemo').onclick=()=>{closeMenus();if(typeof window.navResetDemoPlans==='function')window.navResetDemoPlans();const test=normalizeRaw(SAMPLE_TRACK,'הדגמת ניווט · LLHA–AFULA–GILAM','JSON');applyFlight(test);};
+$('loadDemo').onclick=()=>{window.workspaceForgetSelected?.();closeMenus();if(typeof window.navResetDemoPlans==='function')window.navResetDemoPlans();const test=normalizeRaw(SAMPLE_TRACK,'הדגמת ניווט · LLHA–AFULA–GILAM','JSON');applyFlight(test);window.workspaceUseFlightName?.();};
+// Snapshot hooks used by local, browser-only IndexedDB persistence.
+window.replayGetSavedFlight=()=>activeFlightSource;
+window.replayRestoreSavedFlight=flight=>{if(!flight||!Array.isArray(flight.points)||flight.points.length<2)throw Error('לא נשמר מסלול GPS תקין.');
+  // Re-normalize when reopening to preserve current time-axis and derived metrics.
+  const restored=normalizeRaw(flight.points,flight.title,flight.format||'GPS');
+  restored.synthetic=Boolean(flight.synthetic);applyFlight(restored);
+};
+window.replayGetDisplaySettings=()=>({basemap:sel.value,chart:chartSel.value,chartQuality:$('chartQuality').value,
+ chartOpacity:$('chartOpacity').value,showPoints:$('showPoints').checked,showNames:$('showNames').checked,
+ showWholeTrack:$('showWholeTrack').checked,showPlannedRoute:$('showPlannedRoute').checked,
+ follow:$('follow').checked,speed:$('speed').value,zoom,center:{...center},at});
+window.replayRestoreDisplaySettings=s=>{
+ if(!s||typeof s!=='object')return;
+ const validBase=['esriTopo','esriStreet','esriSat','carto','none'];
+ const validChart=['CVFR','NAV','LOW','HELI','none'];
+ const validQuality=['ultra','balanced','native'];
+ if(validBase.includes(s.basemap)){base=sel.value=s.basemap;baselineFallback=false;}
+ if(validChart.includes(s.chart)){chart=chartSel.value=s.chart;chartAutoOff=(chart==='none');}
+ if(validQuality.includes(s.chartQuality))$('chartQuality').value=s.chartQuality;
+ if(Number.isFinite(Number(s.chartOpacity))){const v=clamp(Number(s.chartOpacity),0,100);opacity=v/100;$('chartOpacity').value=v;$('opacityValue').textContent=v+'%';}
+ for(const id of ['showPoints','showNames','showWholeTrack','showPlannedRoute','follow'])if(typeof s[id]==='boolean')$(id).checked=s[id];
+ follow=$('follow').checked;
+ if(['1','5','10','30','60','120'].includes(String(s.speed))){speed=Number(s.speed);$('speed').value=String(s.speed);}
+ if(Number.isFinite(Number(s.zoom)))zoom=clamp(Number(s.zoom),3,19);
+ if(s.center&&Number.isFinite(s.center.lat)&&Number.isFinite(s.center.lon)&&Math.abs(s.center.lat)<=85&&Math.abs(s.center.lon)<=180)center={lat:s.center.lat,lon:s.center.lon};
+ if(Number.isFinite(s.at))setTime(clamp(s.at,t0,t1));
+ queueDraw();drawProfile();
+};
 // Display a fictional route at startup. Actual flight files are loaded only from the user device.
 resize();applyFlight(normalizeRaw(SAMPLE_TRACK,'הדגמת ניווט · LLHA–AFULA–GILAM','JSON'));requestAnimationFrame(loop);

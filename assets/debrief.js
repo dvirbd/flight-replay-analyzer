@@ -52,7 +52,7 @@ function navPlanFromJSON(raw,name){
  const startIdx=isListedAerodrome(wps[0])?1:0;
  const endIdx=isListedAerodrome(wps.at(-1))?wps.length-2:wps.length-1;
  const includedLegs=legs.slice(startIdx,endIdx);
- return {name:stem,wps,legs,startIdx,endIdx,overrides:{},events:[],rows:[],start:null,end:null,
+ return {name:stem,sourceData:raw,wps,legs,startIdx,endIdx,overrides:{},events:[],rows:[],start:null,end:null,
   plannedTotal:includedLegs.reduce((s,l)=>s+(l.plannedMs||0),0),
   plannedValid:includedLegs.every(l=>l.plannedMs!==null)};
 }
@@ -282,7 +282,7 @@ function recompute(){
   previous=plan;
  }
  activePlan=selected?plans.indexOf(selected):0;
- renderAll();queueDraw();
+ renderAll();queueDraw();window.workspaceNotifyChange?.();
 }
 function addPlan(content,name){
  const p=navPlanFromJSON(content,name);
@@ -498,13 +498,34 @@ function navMaybeImportPlan(content,name){
  addPlan(data,name);return true;
 }
 window.navDrawOverlay=navDrawOverlay;
+// Persist original NavAid inputs and waypoint overrides, never calculated rows.
+window.navGetSavedPlans=()=>({plans:plans.map(p=>({name:p.name,data:p.sourceData,overrides:p.overrides})),
+ activeName:plans[activePlan]?.name||null,demo:demoPlansLoaded});
+window.navRestoreSavedPlans=state=>{
+ if(!state||!Array.isArray(state.plans)||state.plans.length>12)throw Error('חבילת תוכניות אינה תקינה.');
+ plans.splice(0,plans.length);activePlan=0;demoPlansLoaded=false;
+ for(const entry of state.plans){
+   const p=navPlanFromJSON(entry.data,entry.name);
+   if(entry.overrides&&typeof entry.overrides==='object')for(const [key,value] of Object.entries(entry.overrides)){
+     const i=Number(key);
+     if(!Number.isInteger(i)||i<p.startIdx||i>p.endIdx||!value||typeof value!=='object')continue;
+     if(value.type==='skip'&&i>p.startIdx&&i<p.endIdx)p.overrides[i]={type:'skip'};
+     if(value.type==='manual'&&Number.isFinite(value.t))p.overrides[i]={type:'manual',t:value.t};
+   }
+   plans.push(p);
+ }
+ demoPlansLoaded=Boolean(state.demo);
+ recompute();
+ const match=plans.findIndex(p=>p.name===state.activeName);if(match>=0)activePlan=match;
+ renderAll();queueDraw();
+};
 window.navApplyFlight=navApplyFlight;
 window.navMaybeImportPlan=navMaybeImportPlan;
 function selectPlanFromMenu(index){
  activePlan=index;
  const p=plans[activePlan];
  if(p&&Number.isFinite(p.start))setTime(p.start);
- renderAll();queueDraw();
+ renderAll();queueDraw();window.workspaceNotifyChange?.();
 }
 $nav('navPlanSelect').addEventListener('change',e=>selectPlanFromMenu(Number(e.target.value)));
 $nav('addNavPlans').onclick=()=>$nav('navPlanFiles').click();
@@ -514,7 +535,7 @@ $nav('navPlanFiles').addEventListener('change',async e=>{
  e.target.value='';if(errors.length)setError('שגיאות: '+errors.join(' · '));else if(count)setError('נוספו '+count+' תוכניות. '+(hasRealTimes?'הסדר נקבע לפי ההקלטה, ללא תלות בסדר הקבצים.':'הסדר יחושב לאחר טעינת הקלטה עם שעות GPS.'));
 });
 $nav('removeNavPlan').onclick=()=>{if(!plans.length)return;plans.splice(activePlan,1);activePlan=Math.max(0,Math.min(activePlan,plans.length-1));recompute()};
-$nav('showPlannedRoute').onchange=queueDraw;
+$nav('showPlannedRoute').onchange=()=>{queueDraw();window.workspaceNotifyChange?.();};
 function setDrawerOpen(open){
  $nav('navDrawer').hidden=!open;
  $nav('navDrawer').closest('.view').classList.toggle('is-split',open);

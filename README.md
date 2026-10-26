@@ -19,6 +19,14 @@ A **browser-only** aviation GPS replay and navigation-debrief application for Na
 - Responsive side-by-side map and expandable leg cards; labels spread across the map at medium zoom.
 - CVFR aviation chart overlays and optional Esri/Carto base maps.
 
+## Local flight library, autosave and portable bundles
+
+The **"התחקירים שלי"** panel stores complete debrief workspaces locally, using **IndexedDB** (flight GPS points, all NavAid route plans, manual waypoint fixes, and last-viewed time and map settings). Each named entry is independent. Click **שמור בספרייה** to create/update a named workspace, **שמור כחדש** to create another copy, or choose a workspace and press **פתח** to restore it. Named workspaces are snapshots; future edits update the **last-opened** automatic recovery slot, while the named copy changes only when you press Save again.
+
+The **last-opened workspace** is automatically restored when the application is reopened in the *same browser profile at the same web origin* (for example `https://debrief.dvirbd.com`). Display preferences are also mirrored to `localStorage`. The **ייצוא חבילה** button downloads a single `.debrief.json` with the GPS recording, navigation plans, overrides and display settings; **טעינת חבילה** can import it on another device/browser. This bundle is **not the PDF report**; it contains editable source data and exact positions.
+
+**Privacy and backup:** nothing is uploaded to Cloudflare, GitHub or an analytics provider by the local library. Browser data may be cleared, evicted, or unavailable in Private/Incognito mode; changing browser, profile, origin or device does **not** transfer the library automatically. Export JSON backups for important flights. The bundle contains personal location history; handle it as sensitive data. Cloudflare Access restricts site access but does not encrypt local files you explicitly export.
+
 ## Export a navigation debrief PDF
 
 Click **"ייצוא PDF · כל הניווטים"** to prepare a self-contained printable report for every loaded NavAid navigation plan. The generated report includes UTC passage times, whole-flight summaries, individual planned/actual leg and cumulative deltas, status/quality of waypoint passages, XTE, planned altitude vs GPS altitude, a schematic track SVG and altitude profile SVG. The report opens locally in a new browser window: **Print → Save as PDF** (on mobile, choose the browser share/print PDF option). Popups must be allowed. No PDF server, geospatial tile server, cloud file store, or JavaScript PDF dependency is used. Sharing a report shares its GPS track and coordinates; keep reports private as needed.
@@ -38,7 +46,7 @@ Cloudflare Workers settings for the connected GitHub repository:
 | Production branch | `main` |
 | Root directory | `/` |
 
-`wrangler.jsonc` points Worker static assets to `./dist`; the build script copies the **six runtime files only**, including `assets/debrief.js`.
+`wrangler.jsonc` points Worker static assets to `./dist`; the build script copies only public static runtime files, including `assets/debrief.js`, `assets/report.js`, and `assets/storage.js`.
 
 To test locally: `python3 -m http.server 8000`, then visit http://localhost:8000/ . Running `node scripts/build.mjs` creates `dist/` for a deployment preview. Check with `node --test tests/*.test.mjs`.
 
