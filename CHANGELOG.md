@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.5.3 — Shared waypoint editing and replay seek lock (2026-10-26)
+
+- Add a two-step manual waypoint-time picker: arm a specific point, scrub freely while its navigation stays selected, then confirm or cancel.
+- At identical adjacent plan endpoints (for example AFULA), explicitly distinguish linked passage times from independently timed repeated passages.
+- When linked, a manual time correction updates both plans; when separated, it changes only the chosen plan, allowing an intentional unassigned gap.
+- Preserve boundary linkage choices in local workspaces and exported debrief bundles. Show waypoint distance during manual correction and warn on unusually distant selections.
+- Add browser-flow and regression checks for linked and separate timing changes.
+
+
 ## v1.5.2 — Seamless GPS trail during fast scrubbing (2026-10-26)
 
 - Paint newly appended trail outlines behind all colored trail pixels instead of over the already-painted prefix. Eliminates dark cross-track seams on fast seeks without invalidating the incremental path cache.

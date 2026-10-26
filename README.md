@@ -65,3 +65,7 @@ Passage times and point classification are algorithmic estimates. GPS altitude i
 ## Performance on long recordings
 
 The GPS trail is drawn incrementally into cached canvas layers, and the static altitude profile is cached separately. This avoids re-rendering the full prefix on every replay tick. Viewport changes and backward seeks can still require rebuilding a layer, but routine scrubbing and playback scale to longer tracks. This optimization does not change the stored GPS points or navigation timing logic.
+
+### Manual corrections at shared navigation waypoints
+
+When the same waypoint ends one plan and starts another (e.g., AFULA), open a point and choose **"בחר זמן בנגן"**. The navigation is pinned while you scrub; confirm the UTC time with **"קבע זמן"** or cancel. By default, a single shared crossing is linked between both plans and editing it updates both. Use **"נתק חליפות"** if the pilot passed the waypoint at two separate times, such as after holding or returning to it. A separated boundary keeps independent times, including any gap. The linkage choice and manual corrections persist in the locally saved workspace.

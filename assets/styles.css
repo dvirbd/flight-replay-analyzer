@@ -234,3 +234,12 @@ hr{border:0;height:1px;background:var(--border);margin:12px 0}.notice{border:1px
 .localLibrary .workspaceActions button{flex:1;min-width:0;white-space:nowrap;font-size:12px}
 .localLibrary .workspaceHint{margin:6px 0 0;line-height:1.5}
 #workspaceStatus{margin-top:7px;min-height:1.4em;overflow-wrap:anywhere}
+
+/* Keep waypoint time editing visible while the replay timeline moves. */
+.navEditBanner{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;margin:0 0 10px;border:1px solid #e4bc72;border-radius:10px;background:#243752;box-shadow:0 6px 20px #040c1699;color:#f2f6fc}
+.navEditBanner>div:first-child{flex:1;min-width:180px;display:grid;gap:3px}
+.navEditBanner small{display:block;color:#cad6e8;font-size:12px}
+.navEditBanner b{font-variant-numeric:tabular-nums;color:#ffcf83}
+.navEditActions{display:flex;gap:6px}
+.navBoundaryControl{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:10px 0 0;padding:8px 10px;background:#162d47;border:1px dashed #59748d;border-radius:7px;font-size:12px;color:#dbe7f6}
+.navBoundaryControl button{white-space:nowrap}

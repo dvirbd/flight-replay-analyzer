@@ -1,4 +1,4 @@
-// Flight Replay Analyzer v1.5.2
+// Flight Replay Analyzer v1.5.3
 // Browser-only file processing. Map imagery is loaded from the selected external providers.
 // The bundled starter route is synthetic. Do not add private flight logs to the repository.
 

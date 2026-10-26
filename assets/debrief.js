@@ -17,6 +17,7 @@ const plans = [];
 let activePlan = 0;
 let demoPlansLoaded = false;
 let lastOrderNotice = "";
+let pendingTimeEdit = null;
 const htmlesc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const finite = v => v!==undefined && v!==null && v!=='' && Number.isFinite(Number(v)) ? Number(v) : null;
 const fmt = n => Number.isFinite(n)?n.toFixed(2):'—';
@@ -272,6 +273,7 @@ function inferChronologicalPlanOrder(){
  lastOrderNotice=oldOrder.some((p,i)=>p!==plans[i])?'התוכניות סודרו אוטומטית לפי רצף ה־GPS. ':'';
 }
 function recompute(){
+ if(pendingTimeEdit && !plans.includes(pendingTimeEdit.plan))pendingTimeEdit=null;
  const selected=plans[activePlan]||null;
  inferChronologicalPlanOrder();
  window.navRouteWaypointNames=plans.flatMap(p=>p.wps.map(w=>w.name));
@@ -326,13 +328,79 @@ function statusHTML(e){
  const [label,cls]=map[e?.status]||['לא ידוע','skip'];
  return `<span class="navState ${cls}">${label}</span>`;
 }
+// An endpoint can reference the same *waypoint* in consecutive plans without
+// referring to the same *passage*. Make the distinction explicit and editable.
+function boundaryPair(plan,wpIndex){
+ const n=plans.indexOf(plan);if(n<0)return null;
+ let left,right;
+ if(wpIndex===plan.endIdx && n+1<plans.length){left=plan;right=plans[n+1];}
+ else if(wpIndex===plan.startIdx && n>0){left=plans[n-1];right=plan;}
+ else return null;
+ const a=left.wps[left.endIdx],b=right.wps[right.startIdx];
+ if(!a||!b||a.name!==b.name||hav(a.lat,a.lng,b.lat,b.lng)/NMI>=.05)return null;
+ return {left,right,leftIdx:left.endIdx,rightIdx:right.startIdx};
+}
+function boundaryIsLinked(pair){
+ if(pair.right.boundaryMode==='linked')return true;
+ if(pair.right.boundaryMode==='separate')return false;
+ const a=pair.left.events[pair.leftIdx],b=pair.right.events[pair.rightIdx];
+ return Number.isFinite(a?.t)&&Number.isFinite(b?.t) &&
+  Math.abs(a.t-b.t)<1000 && (b.status==='shared'||b.status==='manual');
+}
+function updateBoundaryMode(pair,join,preferredTime){
+ const {left,right,leftIdx,rightIdx}=pair;
+ if(join){
+  const t=Number.isFinite(preferredTime)?preferredTime:
+   (Number.isFinite(left.events[leftIdx]?.t)?left.events[leftIdx].t:right.events[rightIdx]?.t);
+  if(!Number.isFinite(t))return false;
+  left.overrides[leftIdx]={type:'manual',t};
+  right.overrides[rightIdx]={type:'manual',t};
+  right.boundaryMode='linked';
+ }else{
+  // Pin the outbound passage as-is, otherwise a subsequent match could
+  // silently reattach it to an edited arrival when it was explicitly split.
+  const t=right.events[rightIdx]?.t;
+  if(Number.isFinite(t))right.overrides[rightIdx]={type:'manual',t};
+  right.boundaryMode='separate';
+ }
+ return true;
+}
+function applyManualPassage(plan,index,time){
+ const pair=boundaryPair(plan,index);
+ const together=pair&&boundaryIsLinked(pair);
+ plan.overrides[index]={type:'manual',t:time};
+ if(together)updateBoundaryMode(pair,true,time);
+}
+function editPassageDistance(){
+ if(!pendingTimeEdit)return null;
+ const wp=pendingTimeEdit.plan.wps[pendingTimeEdit.index],pos=currentState(at);
+ return hav(pos.lat,pos.lon,wp.lat,wp.lng)/NMI;
+}
+function editBannerHTML(){
+ if(!pendingTimeEdit)return '';
+ const p=pendingTimeEdit.plan,wp=p.wps[pendingTimeEdit.index];
+ return `<div class="navEditBanner" id="navEditBanner" role="status">
+  <div><strong>בחירת זמן חליפה: ${htmlesc(wp.name)}</strong>
+   <small>תוכנית ${htmlesc(p.wps[0].name)} → ${htmlesc(p.wps.at(-1).name)} · הזז את הסליידר ובחר את הרגע הרצוי.</small>
+   <small id="navEditDistance"></small></div>
+  <b id="navEditClock" dir="ltr">${fmtClock(at)}</b>
+  <div class="navEditActions"><button class="primary" data-action="confirm-time">✓ קבע זמן</button><button data-action="cancel-time">ביטול</button></div>
+ </div>`;
+}
+function refreshEditClock(){
+ const clock=$nav('navEditClock');if(clock)clock.textContent=fmtClock(at);
+ const distance=$nav('navEditDistance');if(distance){
+  const nm=editPassageDistance();
+  distance.textContent=Number.isFinite(nm)?`מרחק מהנקודה בזמן הנבחר: ${fmt(nm)} NM${nm>2.5?' · המעבר רחוק מהנקודה, בדוק את הבחירה':''}`:'';
+ }
+}
 function renderDrawer(){
  const p=plans[activePlan];if(!p)return;
  const start=p.start,end=p.end;
  $nav('navDrawerSubtitle').textContent=`${Math.max(0,p.endIdx-p.startIdx)} לגים נמדדים · התחלה ${p.wps[p.startIdx]?.name||'—'} ${fmtClock(start)} · סיום ${p.wps[p.endIdx]?.name||'—'} ${fmtClock(end)}`;
  // Persist expanded rows through manual corrections and automatic re-matching.
  const expanded=new Set([...$nav('navDrawerBody').querySelectorAll('.navLegCard[open]')].map(e=>e.dataset.idx));
- let html='<p class="navTip">לחץ על נקודה לפתיחת פירוט ותיקון. לחיצה על שעת המעבר תקפיץ את הנגן לזמן המתאים. צהוב = מעבר לבדיקה.</p>';
+ let html=editBannerHTML()+'<p class="navTip">לחץ על נקודה לפתיחת פירוט ותיקון. כדי לתקן זמן: בחר נקודה, הזז את הנגן ואשר. צהוב = מעבר לבדיקה.</p>';
  html+='<div class="navLegList">';
  for(const r of p.rows){
   const e=r.event,alt=r.samples,dist=e.t!==null?fmt(e.distNm)+' NM':'—';
@@ -363,7 +431,9 @@ function renderDrawer(){
      <div><span>גובה GPS חציוני</span><b>${alt?.altMedian!==null&&alt?Math.round(alt.altMedian):'—'} ft</b></div>
      <div><span>גובה GPS במעבר</span><b>${r.actualAlt!==null?Math.round(r.actualAlt):'—'} ft</b></div>
     </div>
-    <div class="navRowActions"><button data-action="seek" data-idx="${r.i}" ${!Number.isFinite(e.t)?'disabled':''}>▶ עבור לשעת המעבר</button><button class="primary" data-action="set" data-idx="${r.i}">קבע בזמן הנגן</button>${r.i>p.startIdx&&r.i<p.endIdx?`<button data-action="skip" data-idx="${r.i}">סמן כדולג</button>`:''}<button data-action="reset" data-idx="${r.i}">↺ איפוס אוטומטי</button></div>
+    <div class="navRowActions"><button data-action="seek" data-idx="${r.i}" ${!Number.isFinite(e.t)?'disabled':''}>▶ עבור לשעת המעבר</button><button class="primary" data-action="set" data-idx="${r.i}">✎ בחר זמן בנגן</button>${r.i>p.startIdx&&r.i<p.endIdx?`<button data-action="skip" data-idx="${r.i}">סמן כדולג</button>`:''}<button data-action="reset" data-idx="${r.i}">↺ איפוס אוטומטי</button></div>
+    ${boundaryPair(p,r.i)?(()=>{const pair=boundaryPair(p,r.i),linked=boundaryIsLinked(pair);
+      return `<div class="navBoundaryControl"><span>${linked?'🔗 חליפה משותפת — שינוי זמן יעדכן את שני הניווטים':'שתי חליפות נפרדות — לכל ניווט זמן משלו'}</span><button data-action="boundary" data-idx="${r.i}">${linked?'נתק חליפות':'קשר חליפה משותפת'}</button></div>`;})():''}
     `}
    </div></details>`;
  }
@@ -399,7 +469,7 @@ function planIndexForTime(t){
 }
 function autoSelectPlanAtTime(t){
  const idx=planIndexForTime(t);
- if(idx>=0 && idx!==activePlan){activePlan=idx;renderAll();queueDraw();}
+ if(!pendingTimeEdit && idx>=0 && idx!==activePlan){activePlan=idx;renderAll();queueDraw();}
  return idx;
 }
 function updateCurrent(){
@@ -460,7 +530,7 @@ function updateCurrent(){
  box.textContent=`${label}${combined?' (קטע משולב)':''} · סטייה מהנתיב ${fmt(deviation)} NM · גובה GPS ${alt??'—'} ft / מתוכנן ${p.legs[from.i]?.alt??'—'} ft`;
 }
 // Called on every timeline seek or playback tick from the shared replay player.
-window.navOnReplayTimeChange=t=>{autoSelectPlanAtTime(t);updateCurrent();};
+window.navOnReplayTimeChange=t=>{autoSelectPlanAtTime(t);updateCurrent();refreshEditClock();};
 
 function navDrawOverlay(){
  if(!$nav('showPlannedRoute').checked||!plans.length)return;
@@ -486,6 +556,7 @@ function navDrawOverlay(){
 }
 function setError(message){$nav('navMessage').textContent=message;}
 function navApplyFlight(data){
+ pendingTimeEdit=null;
  // Sample plans must not contaminate analysis of an imported GPS recording.
  if(demoPlansLoaded && data && data.title!=='הדגמת ניווט · LLHA–AFULA–GILAM'){
   plans.splice(0,plans.length);activePlan=0;demoPlansLoaded=false;
@@ -499,9 +570,10 @@ function navMaybeImportPlan(content,name){
 }
 window.navDrawOverlay=navDrawOverlay;
 // Persist original NavAid inputs and waypoint overrides, never calculated rows.
-window.navGetSavedPlans=()=>({plans:plans.map(p=>({name:p.name,data:p.sourceData,overrides:p.overrides})),
+window.navGetSavedPlans=()=>({plans:plans.map(p=>({name:p.name,data:p.sourceData,overrides:p.overrides,boundaryMode:p.boundaryMode||'auto'})),
  activeName:plans[activePlan]?.name||null,demo:demoPlansLoaded});
 window.navRestoreSavedPlans=state=>{
+ pendingTimeEdit=null;
  if(!state||!Array.isArray(state.plans)||state.plans.length>12)throw Error('חבילת תוכניות אינה תקינה.');
  plans.splice(0,plans.length);activePlan=0;demoPlansLoaded=false;
  for(const entry of state.plans){
@@ -512,6 +584,7 @@ window.navRestoreSavedPlans=state=>{
      if(value.type==='skip'&&i>p.startIdx&&i<p.endIdx)p.overrides[i]={type:'skip'};
      if(value.type==='manual'&&Number.isFinite(value.t))p.overrides[i]={type:'manual',t:value.t};
    }
+   if(['auto','linked','separate'].includes(entry.boundaryMode))p.boundaryMode=entry.boundaryMode;
    plans.push(p);
  }
  demoPlansLoaded=Boolean(state.demo);
@@ -522,6 +595,7 @@ window.navRestoreSavedPlans=state=>{
 window.navApplyFlight=navApplyFlight;
 window.navMaybeImportPlan=navMaybeImportPlan;
 function selectPlanFromMenu(index){
+ pendingTimeEdit=null;
  activePlan=index;
  const p=plans[activePlan];
  if(p&&Number.isFinite(p.start))setTime(p.start);
@@ -537,6 +611,7 @@ $nav('navPlanFiles').addEventListener('change',async e=>{
 $nav('removeNavPlan').onclick=()=>{if(!plans.length)return;plans.splice(activePlan,1);activePlan=Math.max(0,Math.min(activePlan,plans.length-1));recompute()};
 $nav('showPlannedRoute').onchange=()=>{queueDraw();window.workspaceNotifyChange?.();};
 function setDrawerOpen(open){
+ if(!open)pendingTimeEdit=null;
  $nav('navDrawer').hidden=!open;
  $nav('navDrawer').closest('.view').classList.toggle('is-split',open);
  $nav('openNavDetails').setAttribute('aria-expanded',String(open));
@@ -549,13 +624,44 @@ $nav('navDrawerPlanSelect').addEventListener('change',e=>selectPlanFromMenu(Numb
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$nav('navDrawer').hidden)setDrawerOpen(false)});
 $nav('navDrawerBody').addEventListener('click',e=>{
  const btn=e.target.closest('button[data-action]');if(!btn)return;
+ const action=btn.dataset.action;
+ if(action==='cancel-time'){
+  pendingTimeEdit=null;autoSelectPlanAtTime(at);renderAll();return;
+ }
+ if(action==='confirm-time'){
+  if(!pendingTimeEdit)return;
+  const {plan,index}=pendingTimeEdit;
+  applyManualPassage(plan,index,at);
+  pendingTimeEdit=null;
+  activePlan=plans.indexOf(plan);
+  recompute();return;
+ }
  const p=plans[activePlan];if(!p)return;
- const i=Number(btn.dataset.idx),action=btn.dataset.action;
+ const i=Number(btn.dataset.idx);
  if(i<p.startIdx||i>p.endIdx)return;
- if(action==='seek'){const t=p.events[i]?.t;if(Number.isFinite(t))setTime(t);return;}
- if(action==='set'){if(!hasRealTimes){setError('בקובץ ללא חותמות זמן אי אפשר לקבוע זמנים אמיתיים.');return;}p.overrides[i]={type:'manual',t:at};}
+ if(action==='seek'){
+  const t=p.events[i]?.t;
+  if(Number.isFinite(t)){
+   // Seeking a shared boundary must not immediately replace the selected row.
+   const saved=pendingTimeEdit;pendingTimeEdit={plan:p,index:i};
+   setTime(t);pendingTimeEdit=saved;refreshEditClock();
+  }
+  return;
+ }
+ if(action==='set'){
+  if(!hasRealTimes){setError('בקובץ ללא חותמות זמן אי אפשר לקבוע זמנים אמיתיים.');return;}
+  pendingTimeEdit={plan:p,index:i};renderDrawer();refreshEditClock();return;
+ }
+ if(action==='boundary'){
+  const pair=boundaryPair(p,i);if(!pair)return;
+  if(!updateBoundaryMode(pair,!boundaryIsLinked(pair),p.events[i]?.t)){
+   setError('אין שעה מזוהה באף אחת מהחליפות. קבע תחילה זמן ידני.');return;
+  }
+  pendingTimeEdit=null;recompute();return;
+ }
  if(action==='skip')p.overrides[i]={type:'skip'};
  if(action==='reset')delete p.overrides[i];
+ pendingTimeEdit=null;
  recompute();
 });
 // Export all loaded navigation plans; the print preview remains entirely local.
@@ -575,10 +681,11 @@ const LOCAL_EXAMPLE_PLANS=[{"name":"LLHA → AFULA","data":{"waypoints":[{"lat":
 for(const obj of LOCAL_EXAMPLE_PLANS)try{plans.push(navPlanFromJSON(obj.data,obj.name))}catch(e){setError(e.message)}
 demoPlansLoaded=true;activePlan=0;
 window.navResetDemoPlans=()=>{
+ pendingTimeEdit=null;
  plans.splice(0,plans.length);
  for(const obj of LOCAL_EXAMPLE_PLANS)plans.push(navPlanFromJSON(obj.data,obj.name));
  demoPlansLoaded=true;activePlan=0;
 };
 recompute();
-window.debriefDebug={plans,recompute,get demoPlansLoaded(){return demoPlansLoaded},get activePlan(){return activePlan},setActivePlan(i){activePlan=i;renderAll()},readSummary:()=>plans.map(p=>({name:p.name,start:p.start,end:p.end,events:p.events.map((e,i)=>({wp:p.wps[i].name,status:e.status,t:e.t,dNm:e.distNm})),rows:p.rows.map(r=>({wp:r.wp.name,deltaCum:r.deltaCum,actualLeg:r.actualLeg,plannedLeg:r.plannedLeg,merged:r.merged}))}))};
+window.debriefDebug={plans,recompute,get demoPlansLoaded(){return demoPlansLoaded},get activePlan(){return activePlan},setActivePlan(i){pendingTimeEdit=null;activePlan=i;renderAll()},readBoundary:(p,i)=>{const b=boundaryPair(plans[p],i);return b?{linked:boundaryIsLinked(b),left:b.left.events[b.leftIdx]?.t,right:b.right.events[b.rightIdx]?.t,mode:b.right.boundaryMode||'auto'}:null;},get pendingEdit(){return pendingTimeEdit?{plan:plans.indexOf(pendingTimeEdit.plan),index:pendingTimeEdit.index}:null},readSummary:()=>plans.map(p=>({name:p.name,start:p.start,end:p.end,events:p.events.map((e,i)=>({wp:p.wps[i].name,status:e.status,t:e.t,dNm:e.distNm})),rows:p.rows.map(r=>({wp:r.wp.name,deltaCum:r.deltaCum,actualLeg:r.actualLeg,plannedLeg:r.plannedLeg,merged:r.merged}))}))};
 })();
