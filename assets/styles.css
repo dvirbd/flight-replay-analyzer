@@ -279,6 +279,7 @@ hr{border:0;height:1px;background:var(--border);margin:12px 0}.notice{border:1px
  body.mobile-sidebar-hidden .shell:has(.view.is-split) .sidebar{
   height:0;padding:0;overflow:hidden;visibility:hidden;pointer-events:none;
  }
+ .sidebar>.panel,.sidebar>.foot{flex-shrink:0}
  .sidebar .navPanel{order:1}
  .sidebar .searchPanel{order:2}
  .sidebar .importPanel{order:3}
