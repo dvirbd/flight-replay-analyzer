@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.6.0 — GPS gaps and extreme teleport handling (2026-11-01)
+
+- Exclude isolated impossible GPS jumps from map, speed, distance and altitude calculations while keeping original recorded samples in the saved workspace.
+- Break track, height profile and GPS crossing interpolation on gaps of 10 seconds or more; retain 15-minute compressed playback threshold.
+- Optionally show a subtle dashed line between valid endpoints; the line does not imply a measured flight path.
+- Keep changes silent without any invented GPS-accuracy score; add regression tests.
+
+
 ## v1.5.3 — Shared waypoint editing and replay seek lock (2026-10-26)
 
 - Add a two-step manual waypoint-time picker: arm a specific point, scrub freely while its navigation stays selected, then confirm or cancel.

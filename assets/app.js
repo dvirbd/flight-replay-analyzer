@@ -1,4 +1,4 @@
-// Flight Replay Analyzer v1.5.3
+// Flight Replay Analyzer v1.6.0
 // Browser-only file processing. Map imagery is loaded from the selected external providers.
 // The bundled starter route is synthetic. Do not add private flight logs to the repository.
 
@@ -187,7 +187,7 @@ function drawOfflineGrid(){ctx.fillStyle='#142a44';ctx.fillRect(0,0,dispW,dispH)
 // Panning/following uses a cheap image offset until the camera leaves the pad.
 // Backward seeks rebuild once; forward playback only paints *new* GPS legs.
 const ROUTE_PAD=256;
-let routeWorld=[],routeCache=null,routeLayerPool=null,routeCacheRebuilds=0,routeTrailPaintedSegments=0;
+let routeWorld=[],gpsGapLinks=[],routeCache=null,routeLayerPool=null,routeCacheRebuilds=0,routeTrailPaintedSegments=0;
 function resetRouteCache(){routeCache=null;}
 function makeRouteLayer(width,height){
  const layer=document.createElement('canvas');
@@ -277,6 +277,18 @@ function ensureRouteCache(){
  }
  return routeCache;
 }
+function drawGpsGapLinks(){
+ if(!$('showGpsGaps').checked||!gpsGapLinks.length)return;
+ ctx.save();ctx.lineWidth=2.2;ctx.strokeStyle='rgba(255,199,117,.95)';
+ ctx.setLineDash([7,8]);ctx.beginPath();
+ for(const gap of gpsGapLinks){
+  const a=project(gap.before.lat,gap.before.lon),b=project(gap.after.lat,gap.after.lon);
+  if(Math.max(a.x,b.x)<-30||Math.min(a.x,b.x)>dispW+30||
+     Math.max(a.y,b.y)<-30||Math.min(a.y,b.y)>dispH+30)continue;
+  ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+ }
+ ctx.stroke();ctx.restore();
+}
 function drawRoute(pos){
  if(TRACK.length<2)return;
  const cache=ensureRouteCache();
@@ -289,6 +301,7 @@ function drawRoute(pos){
  const top=-ROUTE_PAD+(cache.origin.y-currentWorld.y)*scale;
  if($('showWholeTrack').checked)ctx.drawImage(cache.whole.layer,left,top);
  ctx.drawImage(cache.flown.layer,left,top);
+ drawGpsGapLinks();
  // The fractional section from the last GPS sample to the aircraft is small
  // and drawn live, while the full flown prefix comes from the cached layer.
  if(upto<TRACK.length-1 && at>TRACK[upto].t && !TRACK[upto+1].segmentStart &&
@@ -460,7 +473,7 @@ document.addEventListener('pointerdown',e=>{
  if(!e.target.closest('.menuShell'))closeMenus();
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenus();});
-for(const id of ['showPoints','showNames','showWholeTrack'])$(id).addEventListener('change',()=>{queueDraw();window.workspaceNotifyChange?.();});
+for(const id of ['showPoints','showNames','showWholeTrack','showGpsGaps'])$(id).addEventListener('change',()=>{queueDraw();window.workspaceNotifyChange?.();});
 $('play').onclick=togglePlay;$('restart').onclick=()=>{playing=false;$('play').textContent='▶ נגן';setTime(t0);};$('speed').onchange=e=>{speed=Number(e.target.value);window.workspaceNotifyChange?.();};$('timeline').oninput=e=>setTime(replayAxis.rawAtProgress(Number(e.target.value)/1000));
 $('follow').onchange=e=>{follow=e.target.checked;window.workspaceNotifyChange?.();};$('fitTrack').onclick=()=>{fitTrack();window.workspaceNotifyChange?.();};$('zoomIn').onclick=()=>{zoomAt(zoom+.8,dispW/2,dispH/2);window.workspaceNotifyChange?.();};$('zoomOut').onclick=()=>{zoomAt(zoom-.8,dispW/2,dispH/2);window.workspaceNotifyChange?.();};
 const options=$('pointOptions');POINTS.forEach(p=>{let o=document.createElement('option');o.value=p.code;o.label=p.he;options.appendChild(o);});
@@ -503,7 +516,7 @@ function getFinite(v){if(v===null||v===undefined||v==='')return null;const x=Num
 function normalizeRaw(raw, name, format){
  if(!Array.isArray(raw)||raw.length<2)throw new Error('לא נמצאו לפחות שתי נקודות מסלול בקובץ.');
  if(raw.length>50000)throw new Error('הקובץ מכיל יותר מ־50,000 נקודות. יש לפצל או לצמצם את ההקלטה.');
- const valid=[];
+ let valid=[];
  for(const q of raw){
    const lat=getFinite(q.lat??q.latitude),lon=getFinite(q.lon??q.lng??q.longitude);
    if(lat===null||lon===null||Math.abs(lat)>90||Math.abs(lon)>180)continue;
@@ -515,6 +528,10 @@ function normalizeRaw(raw, name, format){
  if(synthetic)valid.forEach((p,i)=>p.t=946684800000+i*5000);
  // Preserve file order. Tie timestamps need a monotonically increasing time for smooth replay.
  for(let i=1;i<valid.length;i++)if(valid[i].t<=valid[i-1].t)valid[i].t=valid[i-1].t+1;
+ // Keep the source samples when an unmistakable GPS teleport was excluded.
+ // All map and debrief calculations consume only the filtered points.
+ const originalPoints=valid,cleaned=FlightGpsClean.cleanGpsTrack(valid);
+ valid=cleaned.points;
  valid[0].segmentStart=true;
  let total=0;
  for(let i=0;i<valid.length;i++){
@@ -531,7 +548,8 @@ function normalizeRaw(raw, name, format){
  if(valid.length>1&&!valid[1].segmentStart)valid[0].gs=valid[1].gs;
  const altitudeCount=valid.filter(p=>Number.isFinite(p.alt)).length;
  const accuracyCount=valid.filter(p=>Number.isFinite(p.acc)).length;
- return {points:valid,title:name||'טיסה ללא שם',format,synthetic,altitudeCount,accuracyCount};
+ return {points:valid,title:name||'טיסה ללא שם',format,synthetic,altitudeCount,accuracyCount,
+  originalPoints:cleaned.removedCount?originalPoints:null};
 }
 function parseJSONFile(text, filename){
  let data;try{data=JSON.parse(text);}catch(e){throw new Error('מבנה JSON לא תקין.');}
@@ -569,7 +587,9 @@ function applyFlight(data,displayName){
  activeFlightSource=data;
  const first=data.points[0],last=data.points.at(-1);
  TRACK=data.points;t0=first.t;t1=last.t;duration=Math.max(1,t1-t0);replayAxis=FlightTimeAxis.createTimeAxis(TRACK);renderReplayCuts();
- routeWorld=TRACK.map(p=>merc(p.lat,p.lon,0));resetRouteCache();profileBackground=null;
+ routeWorld=TRACK.map(p=>merc(p.lat,p.lon,0));
+ gpsGapLinks=TRACK.flatMap((p,i)=>i>0&&p.segmentStart?[{before:TRACK[i-1],after:p}]:[]);
+ resetRouteCache();profileBackground=null;
  let alts=TRACK.filter(p=>Number.isFinite(p.alt)).map(p=>p.alt);
  hasAltitudes=alts.length>0;hasAccuracies=data.accuracyCount>0;hasRealTimes=!data.synthetic;
  ALT_MIN=hasAltitudes?alts.reduce((a,b)=>Math.min(a,b),Infinity):0;ALT_MAX=hasAltitudes?alts.reduce((a,b)=>Math.max(a,b),-Infinity):1;ALT_RANGE=Math.max(1,ALT_MAX-ALT_MIN);
@@ -624,12 +644,13 @@ $('loadDemo').onclick=()=>{window.workspaceForgetSelected?.();closeMenus();if(ty
 window.replayGetSavedFlight=()=>activeFlightSource;
 window.replayRestoreSavedFlight=flight=>{if(!flight||!Array.isArray(flight.points)||flight.points.length<2)throw Error('לא נשמר מסלול GPS תקין.');
   // Re-normalize when reopening to preserve current time-axis and derived metrics.
-  const restored=normalizeRaw(flight.points,flight.title,flight.format||'GPS');
+  const restored=normalizeRaw(Array.isArray(flight.originalPoints)&&flight.originalPoints.length>=2?
+    flight.originalPoints:flight.points,flight.title,flight.format||'GPS');
   restored.synthetic=Boolean(flight.synthetic);applyFlight(restored);
 };
 window.replayGetDisplaySettings=()=>({basemap:sel.value,chart:chartSel.value,chartQuality:$('chartQuality').value,
  chartOpacity:$('chartOpacity').value,showPoints:$('showPoints').checked,showNames:$('showNames').checked,
- showWholeTrack:$('showWholeTrack').checked,showPlannedRoute:$('showPlannedRoute').checked,
+ showWholeTrack:$('showWholeTrack').checked,showGpsGaps:$('showGpsGaps').checked,showPlannedRoute:$('showPlannedRoute').checked,
  follow:$('follow').checked,speed:$('speed').value,zoom,center:{...center},at});
 window.replayRestoreDisplaySettings=s=>{
  if(!s||typeof s!=='object')return;
@@ -640,7 +661,7 @@ window.replayRestoreDisplaySettings=s=>{
  if(validChart.includes(s.chart)){chart=chartSel.value=s.chart;chartAutoOff=(chart==='none');}
  if(validQuality.includes(s.chartQuality))$('chartQuality').value=s.chartQuality;
  if(Number.isFinite(Number(s.chartOpacity))){const v=clamp(Number(s.chartOpacity),0,100);opacity=v/100;$('chartOpacity').value=v;$('opacityValue').textContent=v+'%';}
- for(const id of ['showPoints','showNames','showWholeTrack','showPlannedRoute','follow'])if(typeof s[id]==='boolean')$(id).checked=s[id];
+ for(const id of ['showPoints','showNames','showWholeTrack','showGpsGaps','showPlannedRoute','follow'])if(typeof s[id]==='boolean')$(id).checked=s[id];
  follow=$('follow').checked;
  if(['1','5','10','30','60','120'].includes(String(s.speed))){speed=Number(s.speed);$('speed').value=String(s.speed);}
  if(Number.isFinite(Number(s.zoom)))zoom=clamp(Number(s.zoom),3,19);
