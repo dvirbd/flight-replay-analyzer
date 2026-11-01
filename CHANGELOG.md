@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.6.1 — Correct live navigation context after GPS gaps (2026-11-01)
+
+- The replay live strip no longer treats a leg that crosses unrecorded GPS time as fully measured: actual leg duration and deviation become unknown until manually corrected.
+- During GPS recording breaks, show a neutral no-fix state rather than stale navigation figures.
+- On GPS resumption, allow guarded identification of the next planned leg from the recorded position when its corridor is distinct; otherwise show an unresolved transition, never an invented crossing time.
+- Keep real UTC timestamps, user-specified waypoint overrides, and the compact time axis unchanged. Add regression tests.
+
+
 ## v1.6.0 — GPS gaps and extreme teleport handling (2026-11-01)
 
 - Exclude isolated impossible GPS jumps from map, speed, distance and altitude calculations while keeping original recorded samples in the saved workspace.

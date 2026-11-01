@@ -213,9 +213,71 @@ function autoMatch(plan,minTime,previousPlan){
  plan.start=plan.events[plan.startIdx]?.t??null;plan.end=plan.events[plan.endIdx]?.t??null;
  computeMetrics(plan,prefix);
 }
+// Recording breaks are not observed legs. Raw UTC timestamps are preserved.
+let recordingGaps=[];
+function indexRecordingGaps(){
+ recordingGaps=[];
+ for(let i=1;i<TRACK.length;i++)if(TRACK[i].segmentStart ||
+    TRACK[i].t-TRACK[i-1].t>=FlightTimeAxis.DEFAULT_THRESHOLD_MS){
+  recordingGaps.push({before:TRACK[i-1],after:TRACK[i]});
+ }
+}
+function gapAtReplayTime(t){
+ return recordingGaps.find(g=>g.before.t<t && t<g.after.t)||null;
+}
+function crossesRecordingGap(from,to){
+ if(!Number.isFinite(from)||!Number.isFinite(to)||to<=from)return false;
+ return recordingGaps.some(g=>g.before.t<to && g.after.t>from);
+}
+// Infer only the CURRENT planned-leg corridor after a gap. Never invent a
+// waypoint crossing time from a straight line across unrecorded flight.
+function candidateLegsAtPosition(t){
+ const pos=currentState(t),results=[];
+ for(let j=0;j<plans.length;j++){
+  const p=plans[j];
+  if(Number.isFinite(p.start)&&t<p.start-30000)continue;
+  if(Number.isFinite(p.end)&&t>p.end+30000)continue;
+  for(let i=p.startIdx;i<p.endIdx;i++){
+   const a=p.wps[i],b=p.wps[i+1];if(!a||!b)continue;
+   const end=posXY(b.lat,b.lng,a),point=posXY(pos.lat,pos.lon,a);
+   const length=dot(end,end);if(length<.0001)continue;
+   const frac=dot(point,end)/length;
+   if(frac<-.12||frac>1.12)continue;
+   const bounded=Math.max(0,Math.min(1,frac));
+   const d=Math.hypot(point.x-bounded*end.x,point.y-bounded*end.y);
+   if(d<=1.35)results.push({planIndex:j,from:i,to:i+1,distNm:d});
+  }
+ }
+ results.sort((a,b)=>a.distNm-b.distNm);
+ if(!results.length)return null;
+ const best=results[0],rival=results.find(x=>x.planIndex!==best.planIndex);
+ // Overlapping plans are ambiguous: do not auto-switch on a guess.
+ return rival&&rival.distNm-best.distNm<.40?null:best;
+}
+function replayNavigationContext(t){
+ if(gapAtReplayTime(t))return {kind:'gap',planIndex:-1};
+ const index=planIndexForTime(t),plan=plans[index];
+ let crossed=false;
+ if(plan){
+  const events=plan.events.filter((e,i)=>i>=plan.startIdx&&i<=plan.endIdx&&Number.isFinite(e.t));
+  for(let i=0;i<events.length-1;i++){
+   if(t>=events[i].t&&t<=events[i+1].t &&
+      crossesRecordingGap(events[i].t,events[i+1].t) &&
+      !(events[i].status==='manual'||events[i+1].status==='manual')){
+    crossed=true;break;
+   }
+  }
+ }
+ const lastGap=recordingGaps.filter(g=>g.after.t<=t).at(-1);
+ if(crossed || (index<0 && lastGap)){
+  const spatial=candidateLegsAtPosition(t);
+  return spatial?{kind:'spatial',...spatial}:{kind:'unresolved',planIndex:-1};
+ }
+ return {kind:'timed',planIndex:index};
+}
 function windowStats(from,to,a,b){
  if(!Number.isFinite(from)||!Number.isFinite(to)||to<=from)return null;
- if(TRACK.some((p,i)=>(p.segmentStart||(i>0&&p.t-TRACK[i-1].t>=FlightTimeAxis.DEFAULT_THRESHOLD_MS))&&p.t>from&&TRACK[i-1]?.t<to))return null;
+ if(crossesRecordingGap(from,to))return null;
  const vals=[],alt=[],distances=[];
  const head=localState(from),tail=localState(to);
  const states=[head,...TRACK.filter(p=>p.t>from&&p.t<to&&!p.segmentStart).map(p=>({lat:p.lat,lng:p.lon,alt:p.alt,t:p.t})),tail];
@@ -232,18 +294,19 @@ function computeMetrics(plan,prefix){
    timedLeg=i>plan.startIdx&&i<=plan.endIdx;
   const event=plan.events[i],prev=plan.events[i-1],leg=timedLeg?plan.legs[i-1]:null;
   const thisT=outside?null:event?.t??null, prevT=prev?.t??null;
-  const actualLeg=timedLeg&&Number.isFinite(thisT)&&Number.isFinite(prevT)&&thisT>prevT?thisT-prevT:null;
+  const gapInLeg=timedLeg&&crossesRecordingGap(prevT,thisT)&&!(event?.status==='manual'||prev?.status==='manual');
+  const actualLeg=timedLeg&&!gapInLeg&&Number.isFinite(thisT)&&Number.isFinite(prevT)&&thisT>prevT?thisT-prevT:null;
   const accum=Number.isFinite(first)&&Number.isFinite(thisT)&&thisT>=first?thisT-first:null;
   const plannedCum=outside?null:plan.plannedValid?prefix[i]-prefix[plan.startIdx]:null;
   let prior=i-1;
   while(prior>=plan.startIdx && !Number.isFinite(plan.events[prior]?.t))prior--;
-  const merged=timedLeg&&Number.isFinite(thisT)&&prior>=plan.startIdx&&prior<i-1 ? {
+  const merged=timedLeg&&!crossesRecordingGap(plan.events[prior]?.t,thisT)&&Number.isFinite(thisT)&&prior>=plan.startIdx&&prior<i-1 ? {
    from:plan.wps[prior].name,planned:plan.plannedValid?prefix[i]-prefix[prior]:null,
    actual:thisT-plan.events[prior].t
   }:null;
   const samples=timedLeg&&actualLeg!==null?windowStats(prevT,thisT,plan.wps[i-1],wp):null;
   const actualAt=thisT!==null?currentState(thisT):null;
-  return {i,wp,event,outside,isStart,timedLeg,actualLeg,plannedLeg:leg?.plannedMs??null,accum,plannedCum,deltaCum:accum!==null&&plannedCum!==null?accum-plannedCum:null,
+  return {i,wp,event,outside,isStart,timedLeg,gapInLeg,actualLeg,plannedLeg:leg?.plannedMs??null,accum,plannedCum,deltaCum:accum!==null&&plannedCum!==null?accum-plannedCum:null,
     deltaLeg:actualLeg!==null&&leg?.plannedMs!==null?actualLeg-leg.plannedMs:null,altTarget:leg?.alt??null,
     speed:leg?.speed??null,dist:leg?.dist??null,actualAlt:actualAt&&Number.isFinite(actualAt.alt)?actualAt.alt*FT:null,samples,merged};
  });
@@ -273,6 +336,7 @@ function inferChronologicalPlanOrder(){
  lastOrderNotice=oldOrder.some((p,i)=>p!==plans[i])?'התוכניות סודרו אוטומטית לפי רצף ה־GPS. ':'';
 }
 function recompute(){
+ indexRecordingGaps();
  if(pendingTimeEdit && !plans.includes(pendingTimeEdit.plan))pendingTimeEdit=null;
  const selected=plans[activePlan]||null;
  inferChronologicalPlanOrder();
@@ -423,6 +487,7 @@ function renderDrawer(){
      <div><span>מצטבר בפועל</span><b dir="ltr">${fmtDuration(r.accum)}</b></div>
      <div><span>הפרש מצטבר</span><b class="${deltaClass}" dir="ltr">${delta}</b></div>
     </div>
+    ${r.gapInLeg?'<p class="navMerged">קטיעה בהקלטת GPS — לא ניתן למדוד את זמן הלג מההקלטה.</p>':''}
     ${r.merged?`<p class="navMerged">קטע משולב מ־${htmlesc(r.merged.from)}: ${fmtDuration(r.merged.actual)} בפועל מול ${fmtDuration(r.merged.planned)} בתכנון (${r.merged.planned!==null?signedTime(r.merged.actual-r.merged.planned):'—'})</p>`:''}
     <div class="navDetailGrid">
      <div><span>דקירה</span><b>${dist}</b></div><div><span>לג מתוכנן</span><b>${fmt(r.dist)} NM</b></div>
@@ -468,7 +533,7 @@ function planIndexForTime(t){
  return chosen;
 }
 function autoSelectPlanAtTime(t){
- const idx=planIndexForTime(t);
+ const idx=replayNavigationContext(t).planIndex;
  if(!pendingTimeEdit && idx>=0 && idx!==activePlan){activePlan=idx;renderAll();queueDraw();}
  return idx;
 }
@@ -480,8 +545,23 @@ function updateCurrent(){
   return;
  }
  const t=at;
- const selected=planIndexForTime(t);
+ const context=replayNavigationContext(t),selected=context.planIndex;
  const planLabel=`ניווט ${activePlan+1}/${plans.length}`;
+ if(context.kind==='gap' || context.kind==='unresolved'){
+  const text=context.kind==='gap'?'GPS חסר · אין נתוני מיקום':'מעבר ניווט לא פתור לאחר קטיעת GPS';
+  box.textContent=text+' · אין לג מדיד';
+  updateLiveStrip({plan:'GPS לא רציף',leg:text,note:'זמן המעבר אינו ידוע; אפשר לתקן אותו ידנית בתחקור'});
+  return;
+ }
+ if(context.kind==='spatial'){
+  const sp=plans[context.planIndex];
+  const label=sp.wps[context.from].name+' → '+sp.wps[context.to].name;
+  const planned=sp.legs[context.from]?.plannedMs??null;
+  updateLiveStrip({plan:`ניווט ${context.planIndex+1}/${plans.length}`,leg:label,
+   note:'זוהה לפי מיקום בלבד · זמן לג לא ניתן למדידה',planned});
+  box.textContent=label+' · הזדהות לפי GPS שחזר, ללא שעת חליפה משוחזרת';
+  return;
+ }
  if(selected<0){
   const anyStarts=plans.map(q=>q.start).filter(Number.isFinite);
   const before=anyStarts.length&&t<Math.min(...anyStarts);
@@ -519,11 +599,12 @@ function updateCurrent(){
  const from=visits[current],to=visits[current+1],row=p.rows[to.i];
  const combined=to.i>from.i+1;
  const planned=combined?row?.merged?.planned??(p.plannedValid?planPrefix(p)[to.i]-planPrefix(p)[from.i]:null):row?.plannedLeg??null;
- const actual=to.t-from.t;
- const delta=planned===null?null:actual-planned;
+ const gapInLeg=crossesRecordingGap(from.t,to.t)&&!(p.events[from.i]?.status==='manual'||p.events[to.i]?.status==='manual');
+ const actual=gapInLeg?null:to.t-from.t;
+ const delta=planned===null||actual===null?null:actual-planned;
  const label=p.wps[from.i].name+' → '+p.wps[to.i].name;
  const finalLeg=t>=p.end;
- const description=combined?'קטע משולב · נקודות ביניים ללא מעבר מזוהה':finalLeg?'לג אחרון · הסתיים':'זמן הלג המלא, לפי מעברי הנקודות';
+ const description=gapInLeg?'GPS חסר במהלך הלג · זמן לא ניתן למדידה':combined?'קטע משולב · נקודות ביניים ללא מעבר מזוהה':finalLeg?'לג אחרון · הסתיים':'זמן הלג המלא, לפי מעברי הנקודות';
  updateLiveStrip({plan:planLabel,leg:label,note:description,planned,actual,delta});
  const pos=currentState(t),alt=Number.isFinite(pos.alt)?Math.round(pos.alt*FT):null;
  const deviation=legErrorNM(pos,p.wps[from.i],p.wps[to.i]);
@@ -687,5 +768,5 @@ window.navResetDemoPlans=()=>{
  demoPlansLoaded=true;activePlan=0;
 };
 recompute();
-window.debriefDebug={plans,recompute,get demoPlansLoaded(){return demoPlansLoaded},get activePlan(){return activePlan},setActivePlan(i){pendingTimeEdit=null;activePlan=i;renderAll()},readBoundary:(p,i)=>{const b=boundaryPair(plans[p],i);return b?{linked:boundaryIsLinked(b),left:b.left.events[b.leftIdx]?.t,right:b.right.events[b.rightIdx]?.t,mode:b.right.boundaryMode||'auto'}:null;},get pendingEdit(){return pendingTimeEdit?{plan:plans.indexOf(pendingTimeEdit.plan),index:pendingTimeEdit.index}:null},readSummary:()=>plans.map(p=>({name:p.name,start:p.start,end:p.end,events:p.events.map((e,i)=>({wp:p.wps[i].name,status:e.status,t:e.t,dNm:e.distNm})),rows:p.rows.map(r=>({wp:r.wp.name,deltaCum:r.deltaCum,actualLeg:r.actualLeg,plannedLeg:r.plannedLeg,merged:r.merged}))}))};
+window.debriefDebug={plans,recompute,replayNavigationContext,get recordingGaps(){return recordingGaps},get demoPlansLoaded(){return demoPlansLoaded},get activePlan(){return activePlan},setActivePlan(i){pendingTimeEdit=null;activePlan=i;renderAll()},readBoundary:(p,i)=>{const b=boundaryPair(plans[p],i);return b?{linked:boundaryIsLinked(b),left:b.left.events[b.leftIdx]?.t,right:b.right.events[b.rightIdx]?.t,mode:b.right.boundaryMode||'auto'}:null;},get pendingEdit(){return pendingTimeEdit?{plan:plans.indexOf(pendingTimeEdit.plan),index:pendingTimeEdit.index}:null},readSummary:()=>plans.map(p=>({name:p.name,start:p.start,end:p.end,events:p.events.map((e,i)=>({wp:p.wps[i].name,status:e.status,t:e.t,dNm:e.distNm})),rows:p.rows.map(r=>({wp:r.wp.name,deltaCum:r.deltaCum,actualLeg:r.actualLeg,plannedLeg:r.plannedLeg,merged:r.merged}))}))};
 })();
