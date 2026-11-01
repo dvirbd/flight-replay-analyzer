@@ -1,4 +1,4 @@
-// Flight Replay Analyzer v1.6.0
+// Flight Replay Analyzer v1.6.2
 // Browser-only file processing. Map imagery is loaded from the selected external providers.
 // The bundled starter route is synthetic. Do not add private flight logs to the repository.
 
@@ -618,27 +618,45 @@ function applyFlight(data,displayName){
  setImportError('');fitTrack();setTime(t0);drawProfile();if(typeof window.navApplyFlight==='function')window.navApplyFlight(data);
  window.workspaceNotifyChange?.();
 }
-async function importFile(file){
- if(!file)return;
- if(!/\.(json|gpx)$/i.test(file.name)){setImportError('פורמט לא נתמך. ניתן לבחור קובץ ‎.json או ‎.gpx בלבד.');return;}
- if(file.size>35*1024*1024){setImportError('הקובץ גדול מ־35MB. נא לפצל את ההקלטה.');return;}
+// One dispatcher for drag/drop and file selection. Inspect every file first.
+async function importFiles(files){
+ if(!files?.length)return;
  openFileBtn.disabled=true;openFileBtn.textContent='טוען…';setImportError('');
+ $('importSummary').textContent='';
  try{
-   const content=await file.text();
-   if(/\.json$/i.test(file.name)&&typeof window.navMaybeImportPlan==='function'&&window.navMaybeImportPlan(content,file.name))return;
-   const data=/\.gpx$/i.test(file.name)?parseGPXFile(content,file.name):parseJSONFile(content,file.name);
+  const batch=await FlightImportRouter.prepare(files);
+  if(batch.bundle){
+   if(typeof window.workspaceImportBundle!=='function')throw Error('ספריית התחקירים עדיין אינה מוכנה.');
+   await window.workspaceImportBundle(batch.bundle.data);
+   $('importSummary').textContent='נטענה חבילת תחקיר: GPS, תוכניות, הגדרות ותיקונים.';
+   return;
+  }
+  const gps=batch.gps;
+  const flight=gps?(gps.kind==='gpx'?parseGPXFile(gps.text,gps.name):parseJSONFile(gps.text,gps.name)):null;
+  // Validate plans before resetting any existing workspace or loaded plans.
+  if(typeof window.navValidatePlanData==='function')
+   for(const entry of batch.plans)window.navValidatePlanData(entry.data,entry.name);
+  if(flight){
    window.workspaceForgetSelected?.();
-   applyFlight(data,file.name);window.workspaceUseFlightName?.();
- }catch(err){setImportError('לא ניתן לטעון את הקובץ: '+(err?.message||String(err)));}
- finally{openFileBtn.disabled=false;openFileBtn.textContent='＋ פתח JSON / GPX';fileInput.value='';}
+   if(batch.plans.length)window.navClearPlans?.();
+   applyFlight(flight,gps.name);window.workspaceUseFlightName?.();
+  }
+  for(const entry of batch.plans){
+   if(typeof window.navImportPlanData!=='function')throw Error('מנגנון תוכניות הניווט אינו זמין.');
+   window.navImportPlanData(entry.data,entry.name);
+  }
+  $('importSummary').textContent=[gps?'נטענה הקלטת GPS':null,
+   batch.plans.length?'נוספו '+batch.plans.length+' תוכניות ניווט':null].filter(Boolean).join(' · ');
+ }catch(err){setImportError('הייבוא נכשל: '+(err?.message||String(err)));}
+ finally{openFileBtn.disabled=false;openFileBtn.textContent='＋ פתח קבצים';fileInput.value='';}
 }
 openFileBtn.addEventListener('click',()=>fileInput.click());
-fileInput.addEventListener('change',e=>importFile(e.target.files?.[0]));
+fileInput.addEventListener('change',e=>void importFiles(Array.from(e.target.files||[])));
 let dragDepth=0;
 document.addEventListener('dragenter',e=>{if(!e.dataTransfer?.types?.includes('Files'))return;e.preventDefault();dragDepth++;$('dropCover').hidden=false;});
 document.addEventListener('dragover',e=>{if(!e.dataTransfer?.types?.includes('Files'))return;e.preventDefault();e.dataTransfer.dropEffect='copy';});
 document.addEventListener('dragleave',e=>{e.preventDefault();dragDepth=Math.max(0,dragDepth-1);if(dragDepth===0)$('dropCover').hidden=true;});
-document.addEventListener('drop',e=>{e.preventDefault();dragDepth=0;$('dropCover').hidden=true;importFile(e.dataTransfer?.files?.[0]);});
+document.addEventListener('drop',e=>{e.preventDefault();dragDepth=0;$('dropCover').hidden=true;void importFiles(Array.from(e.dataTransfer?.files||[]));});
 $('loadDemo').onclick=()=>{window.workspaceForgetSelected?.();closeMenus();if(typeof window.navResetDemoPlans==='function')window.navResetDemoPlans();const test=normalizeRaw(SAMPLE_TRACK,'הדגמת ניווט · LLHA–AFULA–GILAM','JSON');applyFlight(test);window.workspaceUseFlightName?.();};
 // Snapshot hooks used by local, browser-only IndexedDB persistence.
 window.replayGetSavedFlight=()=>activeFlightSource;

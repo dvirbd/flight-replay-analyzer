@@ -649,6 +649,13 @@ function navMaybeImportPlan(content,name){
  if(!data||!Array.isArray(data.waypoints)||!Array.isArray(data.legs))return false;
  addPlan(data,name);return true;
 }
+// Shared browser-only drag/drop import entrypoints.
+window.navValidatePlanData=(data,name)=>navPlanFromJSON(data,name);
+window.navImportPlanData=(data,name)=>addPlan(data,name);
+window.navClearPlans=()=>{
+ pendingTimeEdit=null;plans.splice(0,plans.length);activePlan=0;demoPlansLoaded=false;
+ renderAll();queueDraw();
+};
 window.navDrawOverlay=navDrawOverlay;
 // Persist original NavAid inputs and waypoint overrides, never calculated rows.
 window.navGetSavedPlans=()=>({plans:plans.map(p=>({name:p.name,data:p.sourceData,overrides:p.overrides,boundaryMode:p.boundaryMode||'auto'})),

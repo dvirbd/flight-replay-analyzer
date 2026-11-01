@@ -6,6 +6,8 @@ A **browser-only** aviation GPS replay and navigation-debrief application for Na
 
 ## Features
 
+- Smart browser-local drag/drop: identify NavAid JSON, GPS GPX/JSON and exported `.debrief.json` workspaces by file content; one GPS + several plans can be selected in any order, while complete bundles restore GPS, plans, settings and manual passage corrections.
+
 - **Gap-aware live navigation:** a missing GPS interval is not a measured leg; the player displays an unknown interval and can recover a plausible planned leg from the actual GPS position after reception returns. Ambiguous returns stay unresolved. Manual waypoint corrections still take precedence.
 
 - Import GPS **JSON** or **GPX**, or use the built-in synthetic route demonstration.

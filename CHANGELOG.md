@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.6.2 — Smart drag and file import (2026-11-01)
+
+- Identify GPS, NavAid flight-plan JSON and saved debrief bundles by content rather than extension alone.
+- Accept one GPS recording plus multiple navigation plans in a single drop or file selection; load GPS first regardless of drag order.
+- Route debrief bundles into the existing local workspace restore path to preserve settings and manual corrections.
+- Reject bundle mixes or multiple simultaneous GPS recordings instead of silently ignoring files; add regression tests.
+
+
 ## v1.6.1 — Correct live navigation context after GPS gaps (2026-11-01)
 
 - The replay live strip no longer treats a leg that crosses unrecorded GPS time as fully measured: actual leg duration and deviation become unknown until manually corrected.

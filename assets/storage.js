@@ -135,14 +135,17 @@ function exportBundle(){
   status('חבילת התחקיר הורדה כקובץ JSON. היא כוללת נתוני מיקום ולכן יש לשמור אותה במקום בטוח.');
  }catch(e){status('הייצוא נכשל: '+e.message,true)}
 }
+async function restoreImportedBundle(data){
+ await restore(data);activeId=null;updateName(data.label||suggestedName());
+ await saveLast();await refresh(null);
+ status('החבילה נטענה במלואה: GPS, תוכניות ותיקוני ניווט. לחץ שמור כדי להוסיף אותה לספרייה.');
+}
+window.workspaceImportBundle=restoreImportedBundle;
 async function importBundle(file){
  if(!file)return;
  if(file.size>45*1024*1024){status('חבילת התחקיר גדולה מ־45MB.',true);return;}
- try{
-  const data=JSON.parse(await file.text());
-  await restore(data);activeId=null;updateName(data.label||suggestedName());
-  await saveLast();await refresh(null);status('החבילה נטענה במלואה: GPS, תוכניות ותיקוני ניווט. לחץ שמור כדי להוסיף אותה לספרייה.');
- }catch(e){status('טעינת החבילה נכשלה: '+e.message,true)}
+ try{await restoreImportedBundle(JSON.parse(await file.text()));}
+ catch(e){status('טעינת החבילה נכשלה: '+e.message,true)}
 }
 window.workspaceNotifyChange=queueSave;
 window.workspaceForgetSelected=()=>{activeId=null;};
