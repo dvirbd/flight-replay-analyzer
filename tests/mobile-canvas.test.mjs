@@ -34,10 +34,10 @@ test('map bitmap tracks actual mobile canvas proportions, not the old CSS box',(
  assert.equal(t.state.canvasNeedsResize(),false);
 });
 test('mobile bottom tools do not squash the drawing surface or the content panels',()=>{
- assert.match(css,/\\.sidebar>\\.panel,\\.sidebar>\\.foot\\{flex-shrink:0\\}/);
- assert.match(css,/height:clamp\\(138px,28%,235px\\)/);
- assert.match(css,/body\\.mobile-sidebar-expanded \\.shell \\.sidebar/);
- assert.match(css,/body\\.mobile-sidebar-hidden \\.shell \\.sidebar/);
- assert.match(app,/window\\.visualViewport\\?\\.addEventListener\\('resize',checkMapSize\\)/);
- assert.match(app,/observer\\.observe\\(canvas\\)/);
+ assert.match(css,/\.sidebar>\.panel,\.sidebar>\.foot\{flex-shrink:0\}/);
+ assert.match(css,/height:clamp\(138px,28%,235px\)/);
+ assert.match(css,/body\.mobile-sidebar-expanded \.shell \.sidebar/);
+ assert.match(css,/body\.mobile-sidebar-hidden \.shell \.sidebar/);
+ assert.match(app,/window\.visualViewport\?\.addEventListener\('resize',checkMapSize\)/);
+ assert.match(app,/observer\.observe\(canvas\)/);
 });
