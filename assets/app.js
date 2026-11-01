@@ -1,4 +1,4 @@
-// Flight Replay Analyzer v1.6.2
+// Flight Replay Analyzer v1.6.3
 // Browser-only file processing. Map imagery is loaded from the selected external providers.
 // The bundled starter route is synthetic. Do not add private flight logs to the repository.
 
@@ -520,7 +520,10 @@ function normalizeRaw(raw, name, format){
  for(const q of raw){
    const lat=getFinite(q.lat??q.latitude),lon=getFinite(q.lon??q.lng??q.longitude);
    if(lat===null||lon===null||Math.abs(lat)>90||Math.abs(lon)>180)continue;
-   valid.push({lat,lon,alt:getFinite(q.alt??q.ele??q.elevation),acc:getFinite(q.acc??q.accuracy),t:timeValue(q.t??q.time??q.timestamp),segmentStart:!!q.segmentStart});
+   valid.push({lat,lon,alt:getFinite(q.alt??q.ele??q.elevation),acc:getFinite(q.acc??q.accuracy),t:timeValue(q.t??q.time??q.timestamp),// Only original GPX segment boundaries are durable. Prior workspace
+    // versions wrote inferred gaps onto saved points; re-detect those using
+    // the recorder's own cadence rather than trusting obsolete 10s markers.
+    segmentStart:!!q.segmentStart&&(!q.gapReason||q.gapReason==='source')});
  }
  if(valid.length<2)throw new Error('לא נמצאו מספיק נקודות GPS תקינות (קו רוחב ואורך).');
  const timesValid=valid.every(p=>Number.isFinite(p.t))&&valid.every((p,i)=>i===0||p.t>=valid[i-1].t);

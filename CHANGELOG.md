@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.6.3 — Restore continuous tracks for sparse JSON GPS logs (2026-11-01)
+
+- Replace the fixed 10-second GPS gap cutoff with a per-recording threshold based on the median sample cadence, bounded to 20–120 seconds.
+- Prevent normal 10–70 second intervals in sparse recordings from being drawn as dashed missing-data links.
+- Recompute stale auto-generated gap flags from previously saved browser workspaces on reload, while retaining genuine source GPX segment boundaries.
+- Preserve conservative GPS teleport filtering, 15-minute playback gap compression, UTC timing, and the optional dashed connection for genuine outages.
+- Add regression coverage for sparse JSON and dense GPX recordings, stored workspaces and source segment boundaries.
+
+
 ## v1.6.2 — Smart drag and file import (2026-11-01)
 
 - Identify GPS, NavAid flight-plan JSON and saved debrief bundles by content rather than extension alone.

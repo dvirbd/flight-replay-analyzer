@@ -11,6 +11,7 @@ A **browser-only** aviation GPS replay and navigation-debrief application for Na
 - **Gap-aware live navigation:** a missing GPS interval is not a measured leg; the player displays an unknown interval and can recover a plausible planned leg from the actual GPS position after reception returns. Ambiguous returns stay unresolved. Manual waypoint corrections still take precedence.
 
 - Import GPS **JSON** or **GPX**, or use the built-in synthetic route demonstration.
+- Detect GPS recording gaps **relative to the actual sample cadence** (20–120 second threshold). This keeps sparse JSON logs continuous without changing the treatment of long GPX outages. On reload, re-evaluate old locally stored inferred gap flags.
 - Suppress only unmistakable isolated GPS teleports. Break map and debrief data across missing-recording intervals without imputing a track; show an optional dashed connection between valid endpoints. Do not invent GPS accuracy ratings. Originals are retained in local workspaces when points were excluded.
 - Play/scrub recordings in a bottom dock, with a **left-to-right** timeline and altitude profile.
 - **Live leg timing in the player**: the currently replayed plan and leg, planned duration, full actual duration, and difference remain visible without opening the leg-detail drawer. Moving the timeline switches automatically between navigation plans (including scrubbing backwards); gaps outside plans show no active leg.
