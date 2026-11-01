@@ -1,4 +1,4 @@
-// Flight Replay Analyzer v1.7.0
+// Flight Replay Analyzer v1.7.1
 // Browser-only file processing. Map imagery is loaded from the selected external providers.
 // The bundled starter route is synthetic. Do not add private flight logs to the repository.
 
@@ -387,7 +387,9 @@ function drawPoints(pos){
  }
 
 }
-function draw(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,dispW,dispH);drawOfflineGrid();tileLayer(base,1);drawChartHQ();
+function draw(){
+ if(canvasNeedsResize()){resize();return;}
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,dispW,dispH);drawOfflineGrid();tileLayer(base,1);drawChartHQ();
  const pos=currentState(at);lastPos=pos;drawPoints(pos);drawRoute(pos);if(typeof window.navDrawOverlay==='function')window.navDrawOverlay();
  $('clock').textContent=hasRealTimes?formatTime(at):durFormat(at-t0);$('elapsed').textContent=durFormat(replayAxis.rawToAxis(at))+' / '+durFormat(replayAxis.total);$('timeline').value=Math.round(replayAxis.progressAtRaw(at)*1000);
  $('gs').textContent=hasRealTimes&&Number.isFinite(pos.gs)?Math.round(pos.gs):'—';$('alt').textContent=Number.isFinite(pos.alt)?Math.round(pos.alt*3.28084).toLocaleString('en-US'):'—';$('acc').textContent=Number.isFinite(pos.acc)?Math.round(pos.acc):'—';$('dist').textContent=(pos.dist/1852).toFixed(1);
@@ -404,13 +406,34 @@ function fitBounds(south,west,north,east){const p=merc(north,west,0),q=merc(sout
  zoom=Math.max(2,Math.min(16,Math.log2(Math.min(Math.max(100,dispW-110)/spanX,Math.max(100,dispH-110)/spanY))));center=unmerc((p.x+q.x)/2,(p.y+q.y)/2,0);queueDraw();}
 function zoomAt(newZoom,screenX,screenY){const before=unproject(screenX,screenY);zoom=Math.max(5,Math.min(18.5,newZoom));const after=unproject(screenX,screenY);const c=merc(center.lat,center.lon,zoom);const a=merc(before.lat,before.lon,zoom),b=merc(after.lat,after.lon,zoom);center=unmerc(c.x+(a.x-b.x),c.y+(a.y-b.y),zoom);queueDraw();}
 let profileBackground=null;
+// Canvas CSS height can change on mobile Safari without a window resize event.
+// Keep the backing bitmap exactly matched to its displayed CSS rectangle.
+function mapCanvasSize(){
+ const rect=canvas.getBoundingClientRect();
+ const ratio=Math.min(window.devicePixelRatio||1,2);
+ const width=Math.max(1,rect.width),height=Math.max(1,rect.height);
+ return {width,height,ratio,pixelWidth:Math.max(1,Math.round(width*ratio)),
+  pixelHeight:Math.max(1,Math.round(height*ratio))};
+}
+function canvasNeedsResize(){
+ const r=mapCanvasSize();
+ return canvas.width!==r.pixelWidth||canvas.height!==r.pixelHeight||
+  Math.abs(dispW-r.width)>.4||Math.abs(dispH-r.height)>.4||dpr!==r.ratio;
+}
 function resize(){
- dpr=Math.min(window.devicePixelRatio||1,2);
- dispW=Math.max(1,canvas.clientWidth);dispH=Math.max(1,canvas.clientHeight);
- canvas.width=Math.floor(dispW*dpr);canvas.height=Math.floor(dispH*dpr);
+ const r=mapCanvasSize();
+ dpr=r.ratio;dispW=r.width;dispH=r.height;
+ canvas.width=r.pixelWidth;canvas.height=r.pixelHeight;
  chartCanvas.width=canvas.width;chartCanvas.height=canvas.height;
- profile.width=Math.floor(profile.clientWidth*dpr);profile.height=Math.floor(profile.clientHeight*dpr);
+ profile.width=Math.max(1,Math.round(profile.clientWidth*dpr));
+ profile.height=Math.max(1,Math.round(profile.clientHeight*dpr));
  resetRouteCache();profileBackground=null;queueDraw();drawProfile();
+}
+let mapResizeQueued=false;
+function checkMapSize(){
+ if(!canvasNeedsResize()||mapResizeQueued)return;
+ mapResizeQueued=true;
+ requestAnimationFrame(()=>{mapResizeQueued=false;if(canvasNeedsResize())resize();});
 }
 function makeProfileBackground(){
  const w=profile.clientWidth,h=profile.clientHeight;
@@ -560,24 +583,45 @@ function endMapPointer(e,cancelled=false){
 canvas.addEventListener('pointerup',e=>endMapPointer(e));
 canvas.addEventListener('pointercancel',e=>endMapPointer(e,true));
 profile.addEventListener('click',e=>{let r=profile.getBoundingClientRect(),f=Math.max(0,Math.min(1,(e.clientX-r.left-8)/(r.width-16)));setTime(replayAxis.rawAtProgress(f));});
-window.addEventListener('resize',resize);
+window.addEventListener('resize',checkMapSize);
+if(typeof ResizeObserver!=='undefined'){
+ const observer=new ResizeObserver(checkMapSize);
+ observer.observe(canvas);
+}
+window.visualViewport?.addEventListener('resize',checkMapSize);
+window.addEventListener('orientationchange',checkMapSize);
 // On narrow screens, the debrief/search sidebar is an optional overlay.
 // Keep the interactive map and replay timeline visible when the panel closes.
-function setMobileTools(open){
- const narrow=window.matchMedia('(max-width: 720px)').matches;
- const active=Boolean(open&&narrow);
- document.body.classList.toggle('mobile-sidebar-open',active);
- $('mobileToolsToggle').setAttribute('aria-expanded',String(active));
- $('mobileToolsBackdrop').hidden=!active;
- if(active)$('mobileToolsClose').focus();
- else if(open===false && narrow)$('mobileToolsToggle').focus();
+// On phones, the map remains visible above a compact, scrollable bottom panel.
+// The same panel can be expanded for editing or hidden for an unobstructed map.
+let mobilePanelState='peek';
+function setMobileTools(mode){
+ const mobile=window.matchMedia('(max-width: 720px)').matches;
+ mobilePanelState=['peek','expanded','hidden'].includes(mode)?mode:'peek';
+ document.body.classList.toggle('mobile-sidebar-expanded',mobile&&mobilePanelState==='expanded');
+ document.body.classList.toggle('mobile-sidebar-hidden',mobile&&mobilePanelState==='hidden');
+ document.body.classList.remove('mobile-sidebar-open');
+ $('mobileToolsBackdrop').hidden=true;
+ $('sidebar').inert=mobile&&mobilePanelState==='hidden';
+ $('mobileToolsToggle').setAttribute('aria-expanded',String(!mobile||mobilePanelState!=='hidden'));
+ $('mobileToolsToggle').textContent=mobilePanelState==='expanded'?'↓ צמצם תחקור':
+  mobilePanelState==='hidden'?'☰ תחקור וכלים':'↑ הרחב תחקור';
+ $('mobileToolsClose').textContent=mobilePanelState==='expanded'?'↓ צמצם':'↑ הרחב';
+ $('mobileToolsClose').setAttribute('aria-label',mobilePanelState==='expanded'?'צמצם כלי תחקור':'הרחב כלי תחקור');
+ checkMapSize();
 }
-$('mobileToolsToggle').addEventListener('click',()=>setMobileTools(!document.body.classList.contains('mobile-sidebar-open')));
-$('mobileToolsClose').addEventListener('click',()=>setMobileTools(false));
-$('mobileToolsBackdrop').addEventListener('click',()=>setMobileTools(false));
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('mobile-sidebar-open'))setMobileTools(false);});
+$('mobileToolsToggle').addEventListener('click',()=>{
+ setMobileTools(mobilePanelState==='hidden'?'peek':mobilePanelState==='peek'?'expanded':'peek');
+});
+$('mobileToolsClose').addEventListener('click',()=>setMobileTools(mobilePanelState==='expanded'?'peek':'expanded'));
+$('mobileToolsHide').addEventListener('click',()=>setMobileTools('hidden'));
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&window.matchMedia('(max-width: 720px)').matches&&mobilePanelState!=='peek'){
+  setMobileTools('peek');
+ }
+});
 window.addEventListener('resize',()=>{
- if(!window.matchMedia('(max-width: 720px)').matches)setMobileTools(false);
+ if(!window.matchMedia('(max-width: 720px)').matches)setMobileTools('peek');
 });
 // When a raster provider is blocked, switch the basemap automatically, without touching the chart layer.
 setInterval(()=>{if(base==='esriTopo'&&!baselineFallback&&(failedCount.esriTopo||0)>=5&&(loadedCount.esriTopo||0)===0){baselineFallback=true;base='carto';sel.value='carto';$('findStatus').textContent='מפת Esri לא נטענה, עברתי אוטומטית למפת Carto.';queueDraw();}},2300);

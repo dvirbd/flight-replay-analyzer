@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.7.1 — Fix distorted mobile map and restore simultaneous map/tools layout (2026-11-01)
+
+- Match the map canvas backing bitmap to its current displayed CSS rectangle on every layout size change, with ResizeObserver, visualViewport resize, and a draw-time dimension safeguard. Fixes stretched aircraft, elliptical waypoints and distorted map tiles on mobile Safari.
+- Replace the exclusive offscreen tool drawer with a compact bottom sheet visible alongside the map by default. Expand it for editing, collapse it for more map area, or hide it for a full map.
+- Place navigation and point search before file storage in the mobile sheet, and preserve touch pan/pinch gestures and stable aircraft headings.
+
+
 ## v1.7.0 — Stable on-ground aircraft heading and mobile map controls (2026-11-01)
 
 - Stabilize the drawn aircraft orientation based on confirmed GPS displacement rather than single jittery stationary samples, deterministically for reverse/forward scrubbing and without modifying track data.
