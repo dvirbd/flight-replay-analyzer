@@ -7,7 +7,7 @@ A **browser-only** aviation GPS replay and navigation-debrief application for Na
 ## Features
 
 - **Stationary aircraft icon:** deterministic course display based on sustained movement, avoiding random turning during GPS position jitter at holding points, taxi stops and parking.
-- **Mobile map and tools together:** an initially compact bottom sheet keeps navigation debrief and search available while leaving most of the map visible. Expand the sheet, collapse it, or hide it for a full map. One-finger pan and two-finger anchored pinch zoom work directly on the canvas; its bitmap is re-synchronized to its actual screen size on Safari layout changes.
+- **Mobile slide-out tools:** the map and the live-leg playback panel are unobstructed by default. Open the right-hand drawer for navigation debrief, point search, importing, stats and saved flights; close it from the header or by tapping outside. One-finger pan and two-finger anchored pinch zoom work directly on the canvas, which stays correctly sized on mobile Safari.
 
 - Direct MyFlightbook raw CSV import by drag/drop or file selection alongside existing GPX, GPS JSON, NavAid plans and saved bundles. Converts `DATE + TZOFFSET` to UTC and `PALT` feet to internal meters, retaining `HERROR`, source speed and comments in the local workspace. CSV altitude is labeled PALT.
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.7.2 — Restore slide-out mobile tools (2026-11-02)
+
+- Remove the compact bottom panel, which was obscured by the live-leg playback area on phones.
+- Restore a dismissible right-side navigation/search/import drawer with map-first viewing by default; close by its header, backdrop or Escape.
+- Preserve the mobile Safari canvas aspect-ratio fix, stable aircraft heading, replay dock, and touch pinch-to-zoom.
+
+
 ## v1.7.1 — Fix distorted mobile map and restore simultaneous map/tools layout (2026-11-01)
 
 - Match the map canvas backing bitmap to its current displayed CSS rectangle on every layout size change, with ResizeObserver, visualViewport resize, and a draw-time dimension safeguard. Fixes stretched aircraft, elliptical waypoints and distorted map tiles on mobile Safari.

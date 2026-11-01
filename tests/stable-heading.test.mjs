@@ -52,11 +52,12 @@ test('mobile UI includes an accessible sidebar toggle and multitouch geometry',(
  assert.match(app,/pinch\.anchor/);
  assert.match(html,/id="mobileToolsToggle"[^>]*aria-controls="sidebar"/);
  assert.match(html,/id="mobileToolsClose"/);
- assert.match(css,/body\.mobile-sidebar-expanded \.shell \.sidebar/);
- assert.match(css,/body\.mobile-sidebar-hidden \.shell \.sidebar/);
+ assert.match(css,/body\.mobile-sidebar-open \.shell \.sidebar/);
+ assert.match(css,/\.mobileToolsBackdrop:not\(\[hidden\]\)/);
+ assert.match(app,/\$\('sidebar'\)\.inert=mobile&&!active/);
  assert.match(app,/ResizeObserver\(checkMapSize\)/);
  assert.match(app,/function canvasNeedsResize\(/);
  assert.match(app,/if\(canvasNeedsResize\(\)\)\{resize\(\);return;\}/);
- assert.match(html,/id="mobileToolsHide"/);
+ assert.doesNotMatch(html,/id="mobileToolsHide"/);
  assert.match(css,/\.mobileToolsToggle/);
 });

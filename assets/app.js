@@ -1,4 +1,4 @@
-// Flight Replay Analyzer v1.7.1
+// Flight Replay Analyzer v1.7.2
 // Browser-only file processing. Map imagery is loaded from the selected external providers.
 // The bundled starter route is synthetic. Do not add private flight logs to the repository.
 
@@ -592,37 +592,32 @@ window.visualViewport?.addEventListener('resize',checkMapSize);
 window.addEventListener('orientationchange',checkMapSize);
 // On narrow screens, the debrief/search sidebar is an optional overlay.
 // Keep the interactive map and replay timeline visible when the panel closes.
-// On phones, the map remains visible above a compact, scrollable bottom panel.
-// The same panel can be expanded for editing or hidden for an unobstructed map.
-let mobilePanelState='peek';
-function setMobileTools(mode){
+// On phones the full debrief, search and imports live in an optional
+// slide-out drawer. The map and replay leg/timeline remain unobstructed when
+// the drawer is closed. The repaired map canvas sizing is independent of it.
+function setMobileTools(open){
  const mobile=window.matchMedia('(max-width: 720px)').matches;
- mobilePanelState=['peek','expanded','hidden'].includes(mode)?mode:'peek';
- document.body.classList.toggle('mobile-sidebar-expanded',mobile&&mobilePanelState==='expanded');
- document.body.classList.toggle('mobile-sidebar-hidden',mobile&&mobilePanelState==='hidden');
- document.body.classList.remove('mobile-sidebar-open');
- $('mobileToolsBackdrop').hidden=true;
- $('sidebar').inert=mobile&&mobilePanelState==='hidden';
- $('mobileToolsToggle').setAttribute('aria-expanded',String(!mobile||mobilePanelState!=='hidden'));
- $('mobileToolsToggle').textContent=mobilePanelState==='expanded'?'↓ צמצם תחקור':
-  mobilePanelState==='hidden'?'☰ תחקור וכלים':'↑ הרחב תחקור';
- $('mobileToolsClose').textContent=mobilePanelState==='expanded'?'↓ צמצם':'↑ הרחב';
- $('mobileToolsClose').setAttribute('aria-label',mobilePanelState==='expanded'?'צמצם כלי תחקור':'הרחב כלי תחקור');
+ const active=Boolean(mobile&&open);
+ const wasOpen=document.body.classList.contains('mobile-sidebar-open');
+ document.body.classList.toggle('mobile-sidebar-open',active);
+ $('sidebar').inert=mobile&&!active;
+ $('mobileToolsToggle').setAttribute('aria-expanded',String(active));
+ $('mobileToolsBackdrop').hidden=!active;
+ if(active&&!wasOpen)$('mobileToolsClose').focus();
+ else if(!active&&wasOpen&&mobile)$('mobileToolsToggle').focus();
  checkMapSize();
 }
-$('mobileToolsToggle').addEventListener('click',()=>{
- setMobileTools(mobilePanelState==='hidden'?'peek':mobilePanelState==='peek'?'expanded':'peek');
-});
-$('mobileToolsClose').addEventListener('click',()=>setMobileTools(mobilePanelState==='expanded'?'peek':'expanded'));
-$('mobileToolsHide').addEventListener('click',()=>setMobileTools('hidden'));
+$('mobileToolsToggle').addEventListener('click',()=>setMobileTools(true));
+$('mobileToolsClose').addEventListener('click',()=>setMobileTools(false));
+$('mobileToolsBackdrop').addEventListener('click',()=>setMobileTools(false));
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&window.matchMedia('(max-width: 720px)').matches&&mobilePanelState!=='peek'){
-  setMobileTools('peek');
- }
+ if(e.key==='Escape'&&document.body.classList.contains('mobile-sidebar-open'))
+  setMobileTools(false);
 });
 window.addEventListener('resize',()=>{
- if(!window.matchMedia('(max-width: 720px)').matches)setMobileTools('peek');
+ if(!window.matchMedia('(max-width: 720px)').matches)setMobileTools(false);
 });
+if(window.matchMedia('(max-width: 720px)').matches)$('sidebar').inert=true;
 // When a raster provider is blocked, switch the basemap automatically, without touching the chart layer.
 setInterval(()=>{if(base==='esriTopo'&&!baselineFallback&&(failedCount.esriTopo||0)>=5&&(loadedCount.esriTopo||0)===0){baselineFallback=true;base='carto';sel.value='carto';$('findStatus').textContent='מפת Esri לא נטענה, עברתי אוטומטית למפת Carto.';queueDraw();}},2300);
 // Data importer — JSON recordings from NavAid and standard GPX track/route files.

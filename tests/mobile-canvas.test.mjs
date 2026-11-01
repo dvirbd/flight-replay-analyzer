@@ -33,11 +33,12 @@ test('map bitmap tracks actual mobile canvas proportions, not the old CSS box',(
  assert.equal(t.state.state.dispH,610);
  assert.equal(t.state.canvasNeedsResize(),false);
 });
-test('mobile bottom tools do not squash the drawing surface or the content panels',()=>{
- assert.match(css,/\.sidebar>\.panel,\.sidebar>\.foot\{flex-shrink:0\}/);
- assert.match(css,/height:clamp\(138px,28%,235px\)/);
- assert.match(css,/body\.mobile-sidebar-expanded \.shell \.sidebar/);
- assert.match(css,/body\.mobile-sidebar-hidden \.shell \.sidebar/);
+test('mobile slide-out tools leave the map and live leg dock unobstructed when closed',()=>{
+ assert.match(css,/visibility:hidden;transform:translateX\(105%\)/);
+ assert.match(css,/body\.mobile-sidebar-open \.shell \.sidebar/);
+ assert.match(css,/position:fixed;inset:0 0 0 auto/);
+ assert.match(css,/\.mapControls\{right:8px;bottom:12px/);
+ assert.doesNotMatch(css,/height:clamp\(138px,28%,235px\)/);
  assert.match(app,/window\.visualViewport\?\.addEventListener\('resize',checkMapSize\)/);
  assert.match(app,/observer\.observe\(canvas\)/);
 });
