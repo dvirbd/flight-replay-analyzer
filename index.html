@@ -21,7 +21,7 @@
   </section>
   <section class="panel importPanel">
     <div class="row spread"><div class="titleLoad">✈ קובץ טיסה</div><button id="openFile" class="primary" type="button">＋ פתח קבצים</button></div>
-    <input id="flightFile" type="file" multiple accept=".json,.gpx,.debrief.json,application/json,application/gpx+xml,text/xml,application/xml" hidden>
+    <input id="flightFile" type="file" multiple accept=".json,.gpx,.csv,.debrief.json,application/json,application/gpx+xml,text/xml,application/xml,text/csv" hidden>
     <div id="flightName" class="loadedName" title="שם הטיסה">הדגמת ניווט · LLHA–AFULA–GILAM</div>
     <div id="fileInfo" class="muted small" aria-live="polite">אפשר גם לגרור לכאן קובץ טיסה. הטעינה מתבצעת מקומית בדפדפן.</div>
     <div id="importError" class="importError" role="alert" hidden></div>
@@ -69,7 +69,7 @@
   <header class="navDrawerHead"><div class="drawerHeading"><h2>תחקור ניווט — תכנון מול ביצוע</h2><div class="muted small" id="navDrawerSubtitle"></div><select id="navDrawerPlanSelect" aria-label="בחירת ניווט בתחקור"></select></div><button id="closeNavDetails" type="button">✕ סגור</button></header>
   <div id="navDrawerBody"></div>
   <div class="navDrawerFoot">זמני התכנון לפי מהירות הקובץ (IAS כקירוב חישובי, ללא רוח/TAS) · GPS altitude אינו גובה ברומטרי · סיווג מעבר הוא הערכה אלגוריתמית</div>
-</section><div id="dropCover" class="dropCover" hidden><div>גרור לכאן <b>GPS</b>, תוכניות <b>NavAid</b> או חבילת <b>תחקיר</b></div></div>
+</section><div id="dropCover" class="dropCover" hidden><div>גרור לכאן <b>GPS / CSV</b>, תוכניות <b>NavAid</b> או חבילת <b>תחקיר</b></div></div>
  <div class="float mapTitle"><b id="mapFlightTitle">הדגמת ניווט · LLHA–AFULA–GILAM</b><div class="small muted">מפות Web Mercator · תחקור GPS</div></div>
  <div class="float mapStatus" id="mapStatus">מתחבר למקורות המפות…</div>
  <div class="pointInfo" id="info"><button class="close" id="closeInfo">✕</button><div id="infoBody"></div></div>
@@ -139,6 +139,7 @@
 <script src="assets/cvfr-points.js" defer></script>
 <script src="assets/time-axis.js" defer></script>
 <script src="assets/gps-clean.js" defer></script>
+<script src="assets/myflightbook-csv.js" defer></script>
 <script src="assets/import-router.js" defer></script>
 <script src="assets/app.js" defer></script>
 <script src="assets/debrief.js" defer></script>

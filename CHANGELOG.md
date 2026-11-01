@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.6.4 — MyFlightbook raw CSV import (2026-11-01)
+
+- Import MyFlightbook CSV alongside existing GPX, GPS JSON, NavAid flight plans and debrief bundles, including mixed CSV + NavAid drops.
+- Convert local DATE and TZOFFSET to UTC, pressure-altitude PALT feet to meters, retain HERROR accuracy, source SPEED and COMMENT.
+- Preserve original MyFlightbook metadata and PALT source on saving and restoring local debrief bundles. Add syntax and synthetic regression tests, without uploading personal recordings.
+
+
 ## v1.6.3 — Restore continuous tracks for sparse JSON GPS logs (2026-11-01)
 
 - Replace the fixed 10-second GPS gap cutoff with a per-recording threshold based on the median sample cadence, bounded to 20–120 seconds.

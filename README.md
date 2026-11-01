@@ -6,6 +6,8 @@ A **browser-only** aviation GPS replay and navigation-debrief application for Na
 
 ## Features
 
+- Direct MyFlightbook raw CSV import by drag/drop or file selection alongside existing GPX, GPS JSON, NavAid plans and saved bundles. Converts `DATE + TZOFFSET` to UTC and `PALT` feet to internal meters, retaining `HERROR`, source speed and comments in the local workspace. CSV altitude is labeled PALT.
+
 - Smart browser-local drag/drop: identify NavAid JSON, GPS GPX/JSON and exported `.debrief.json` workspaces by file content; one GPS + several plans can be selected in any order, while complete bundles restore GPS, plans, settings and manual passage corrections.
 
 - **Gap-aware live navigation:** a missing GPS interval is not a measured leg; the player displays an unknown interval and can recover a plausible planned leg from the actual GPS position after reception returns. Ambiguous returns stay unresolved. Manual waypoint corrections still take precedence.

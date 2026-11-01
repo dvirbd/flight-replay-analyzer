@@ -6,6 +6,8 @@
   const text=String(body).replace(/^\uFEFF/,'').trimStart();
   if(/\.gpx$/i.test(name)||/^(?:<\?xml[^>]*>\s*)?<gpx(?:\s|>)/i.test(text))
    return {kind:'gpx',text};
+  if(/\.csv$/i.test(name)||/^LAT\s*,\s*LON\s*,/i.test(text))
+   return {kind:'gps-csv',text};
   let data;
   try{data=JSON.parse(text)}catch{throw Error('קובץ JSON אינו תקין או שאינו GPX.')}
   if(data?.schema==='flight-debrief-bundle'){
@@ -35,7 +37,7 @@
    items.push({...result,name:file.name});
   }
   if(!items.length)throw Error('לא נבחרו קבצים.');
-  const bundles=items.filter(x=>x.kind==='bundle'),gps=items.filter(x=>x.kind==='gpx'||x.kind==='gps-json'),
+  const bundles=items.filter(x=>x.kind==='bundle'),gps=items.filter(x=>x.kind==='gpx'||x.kind==='gps-json'||x.kind==='gps-csv'),
    plans=items.filter(x=>x.kind==='plan');
   if(bundles.length&&(items.length!==1))throw Error('חבילת תחקיר יש לטעון לבדה — היא כבר כוללת GPS וניווטים.');
   if(gps.length>1)throw Error('אפשר לטעון הקלטת GPS אחת בכל פעם.');

@@ -493,8 +493,8 @@ function renderDrawer(){
      <div><span>דקירה</span><b>${dist}</b></div><div><span>לג מתוכנן</span><b>${fmt(r.dist)} NM</b></div>
      <div><span>XTE ממוצע / מרבי</span><b>${alt?fmt(alt.xteAvg)+' / '+fmt(alt.xteMax):'—'} NM</b></div>
      <div><span>גובה לג מתוכנן</span><b>${r.altTarget??'—'} ft</b></div>
-     <div><span>גובה GPS חציוני</span><b>${alt?.altMedian!==null&&alt?Math.round(alt.altMedian):'—'} ft</b></div>
-     <div><span>גובה GPS במעבר</span><b>${r.actualAlt!==null?Math.round(r.actualAlt):'—'} ft</b></div>
+     <div><span>${window.replayAltitudeLabel||'גובה GPS'} חציוני</span><b>${alt?.altMedian!==null&&alt?Math.round(alt.altMedian):'—'} ft</b></div>
+     <div><span>${window.replayAltitudeLabel||'גובה GPS'} במעבר</span><b>${r.actualAlt!==null?Math.round(r.actualAlt):'—'} ft</b></div>
     </div>
     <div class="navRowActions"><button data-action="seek" data-idx="${r.i}" ${!Number.isFinite(e.t)?'disabled':''}>▶ עבור לשעת המעבר</button><button class="primary" data-action="set" data-idx="${r.i}">✎ בחר זמן בנגן</button>${r.i>p.startIdx&&r.i<p.endIdx?`<button data-action="skip" data-idx="${r.i}">סמן כדולג</button>`:''}<button data-action="reset" data-idx="${r.i}">↺ איפוס אוטומטי</button></div>
     ${boundaryPair(p,r.i)?(()=>{const pair=boundaryPair(p,r.i),linked=boundaryIsLinked(pair);
@@ -608,7 +608,7 @@ function updateCurrent(){
  updateLiveStrip({plan:planLabel,leg:label,note:description,planned,actual,delta});
  const pos=currentState(t),alt=Number.isFinite(pos.alt)?Math.round(pos.alt*FT):null;
  const deviation=legErrorNM(pos,p.wps[from.i],p.wps[to.i]);
- box.textContent=`${label}${combined?' (קטע משולב)':''} · סטייה מהנתיב ${fmt(deviation)} NM · גובה GPS ${alt??'—'} ft / מתוכנן ${p.legs[from.i]?.alt??'—'} ft`;
+ box.textContent=`${label}${combined?' (קטע משולב)':''} · סטייה מהנתיב ${fmt(deviation)} NM · ${window.replayAltitudeLabel||'גובה GPS'} ${alt??'—'} ft / מתוכנן ${p.legs[from.i]?.alt??'—'} ft`;
 }
 // Called on every timeline seek or playback tick from the shared replay player.
 window.navOnReplayTimeChange=t=>{autoSelectPlanAtTime(t);updateCurrent();refreshEditClock();};

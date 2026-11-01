@@ -1,4 +1,4 @@
-// Flight Replay Analyzer v1.6.3
+// Flight Replay Analyzer v1.6.4
 // Browser-only file processing. Map imagery is loaded from the selected external providers.
 // The bundled starter route is synthetic. Do not add private flight logs to the repository.
 
@@ -523,7 +523,9 @@ function normalizeRaw(raw, name, format){
    valid.push({lat,lon,alt:getFinite(q.alt??q.ele??q.elevation),acc:getFinite(q.acc??q.accuracy),t:timeValue(q.t??q.time??q.timestamp),// Only original GPX segment boundaries are durable. Prior workspace
     // versions wrote inferred gaps onto saved points; re-detect those using
     // the recorder's own cadence rather than trusting obsolete 10s markers.
-    segmentStart:!!q.segmentStart&&(!q.gapReason||q.gapReason==='source')});
+    segmentStart:!!q.segmentStart&&(!q.gapReason||q.gapReason==='source'),
+    sourceSpeedKts:getFinite(q.sourceSpeedKts),
+    comment:typeof q.comment==='string'?q.comment.slice(0,300):''});
  }
  if(valid.length<2)throw new Error('לא נמצאו מספיק נקודות GPS תקינות (קו רוחב ואורך).');
  const timesValid=valid.every(p=>Number.isFinite(p.t))&&valid.every((p,i)=>i===0||p.t>=valid[i-1].t);
@@ -553,6 +555,11 @@ function normalizeRaw(raw, name, format){
  const accuracyCount=valid.filter(p=>Number.isFinite(p.acc)).length;
  return {points:valid,title:name||'טיסה ללא שם',format,synthetic,altitudeCount,accuracyCount,
   originalPoints:cleaned.removedCount?originalPoints:null};
+}
+function parseMyFlightbookFile(text,filename){
+ const data=normalizeRaw(FlightMyFlightbookCSV.parse(text),filename.replace(/\.csv$/i,''),'MyFlightbook CSV');
+ data.altitudeKind='PALT';data.sourceApp='MyFlightbook';
+ return data;
 }
 function parseJSONFile(text, filename){
  let data;try{data=JSON.parse(text);}catch(e){throw new Error('מבנה JSON לא תקין.');}
@@ -588,6 +595,7 @@ function parseGPXFile(text,filename){
 }
 function applyFlight(data,displayName){
  activeFlightSource=data;
+ window.replayAltitudeLabel=data.altitudeKind==='PALT'?'PALT (MyFlightbook)':'גובה GPS';
  const first=data.points[0],last=data.points.at(-1);
  TRACK=data.points;t0=first.t;t1=last.t;duration=Math.max(1,t1-t0);replayAxis=FlightTimeAxis.createTimeAxis(TRACK);renderReplayCuts();
  routeWorld=TRACK.map(p=>merc(p.lat,p.lon,0));
@@ -614,7 +622,7 @@ function applyFlight(data,displayName){
  $('minAlt').textContent=hasAltitudes?Math.round(ALT_MIN*3.28084).toLocaleString('en-US')+' ft':'—';
  $('midAlt').textContent=hasAltitudes?Math.round(((ALT_MIN+ALT_MAX)/2)*3.28084).toLocaleString('en-US')+' ft':'—';
  $('maxAlt').textContent=hasAltitudes?Math.round(ALT_MAX*3.28084).toLocaleString('en-US')+' ft':'—';
- $('altLegendMessage').textContent=hasAltitudes?'גובהי GPS מהקובץ · צבעים יחסיים לטיסה':'בקובץ אין גובה — המסלול יופיע בצבע אחיד';
+ $('altLegendMessage').textContent=hasAltitudes?(data.altitudeKind==='PALT'?'גובה PALT מקובץ MyFlightbook · צבעים יחסיים לטיסה':'גובהי GPS מהקובץ · צבעים יחסיים לטיסה'):'בקובץ אין גובה — המסלול יופיע בצבע אחיד';
  $('altBar').style.background=hasAltitudes?'':'#41d8c4';
  // Preserve the viewer's follow preference when a different flight is loaded.
  selected=null;$('info').style.display='none';$('search').value='';$('findStatus').textContent='חיפוש לפי קוד באנגלית או שם בעברית';
@@ -635,7 +643,7 @@ async function importFiles(files){
    return;
   }
   const gps=batch.gps;
-  const flight=gps?(gps.kind==='gpx'?parseGPXFile(gps.text,gps.name):parseJSONFile(gps.text,gps.name)):null;
+  const flight=gps?(gps.kind==='gpx'?parseGPXFile(gps.text,gps.name):gps.kind==='gps-csv'?parseMyFlightbookFile(gps.text,gps.name):parseJSONFile(gps.text,gps.name)):null;
   // Validate plans before resetting any existing workspace or loaded plans.
   if(typeof window.navValidatePlanData==='function')
    for(const entry of batch.plans)window.navValidatePlanData(entry.data,entry.name);
@@ -667,7 +675,9 @@ window.replayRestoreSavedFlight=flight=>{if(!flight||!Array.isArray(flight.point
   // Re-normalize when reopening to preserve current time-axis and derived metrics.
   const restored=normalizeRaw(Array.isArray(flight.originalPoints)&&flight.originalPoints.length>=2?
     flight.originalPoints:flight.points,flight.title,flight.format||'GPS');
-  restored.synthetic=Boolean(flight.synthetic);applyFlight(restored);
+  restored.synthetic=Boolean(flight.synthetic);
+  restored.altitudeKind=flight.altitudeKind||null;restored.sourceApp=flight.sourceApp||null;
+  applyFlight(restored);
 };
 window.replayGetDisplaySettings=()=>({basemap:sel.value,chart:chartSel.value,chartQuality:$('chartQuality').value,
  chartOpacity:$('chartOpacity').value,showPoints:$('showPoints').checked,showNames:$('showNames').checked,
