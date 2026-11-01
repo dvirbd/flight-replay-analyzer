@@ -6,6 +6,8 @@ A **browser-only** aviation GPS replay and navigation-debrief application for Na
 
 ## Features
 
+- **Precise fit-to-route:** the fit button uses the full projected GPS track bounds and the actual canvas viewport, with slight mobile-safe margins around the aircraft and map controls, and without the former arbitrary 1px geographic minimum.
+
 - **Stationary aircraft icon:** deterministic course display based on sustained movement, avoiding random turning during GPS position jitter at holding points, taxi stops and parking.
 - **Mobile slide-out tools:** the map and the live-leg playback panel are unobstructed by default. Open the right-hand drawer for navigation debrief, point search, importing, stats and saved flights; close it from the header or by tapping outside. One-finger pan and two-finger anchored pinch zoom work directly on the canvas, which stays correctly sized on mobile Safari.
 

@@ -1,4 +1,4 @@
-// Flight Replay Analyzer v1.7.2
+// Flight Replay Analyzer v1.7.3
 // Browser-only file processing. Map imagery is loaded from the selected external providers.
 // The bundled starter route is synthetic. Do not add private flight logs to the repository.
 
@@ -402,8 +402,18 @@ function draw(){
  else{ls.className='notice';ls.textContent='טוען אריחים מהספקים. אין צורך בספריית מפות חיצונית או CDN להפעלת הנגן.';}
 }
 function fitTrack(){let south=90,north=-90,west=180,east=-180;for(const p of TRACK){south=Math.min(south,p.lat);north=Math.max(north,p.lat);west=Math.min(west,p.lon);east=Math.max(east,p.lon);}fitBounds(south,west,north,east);}
-function fitBounds(south,west,north,east){const p=merc(north,west,0),q=merc(south,east,0);const spanX=Math.max(1,q.x-p.x),spanY=Math.max(1,q.y-p.y);
- zoom=Math.max(2,Math.min(16,Math.log2(Math.min(Math.max(100,dispW-110)/spanX,Math.max(100,dispH-110)/spanY))));center=unmerc((p.x+q.x)/2,(p.y+q.y)/2,0);queueDraw();}
+function fitBounds(south,west,north,east){
+ const viewport=mapCanvasSize();
+ if(canvasNeedsResize())resize();
+ const nw=merc(north,west,0),se=merc(south,east,0);
+ const fit=FlightMapFit.fitProjectedBounds(
+  {left:nw.x,top:nw.y,right:se.x,bottom:se.y},
+  {width:viewport.width,height:viewport.height,
+   mobile:window.matchMedia('(max-width: 720px)').matches});
+ zoom=fit.zoom;
+ center=unmerc(fit.centerX,fit.centerY,0);
+ resetRouteCache();queueDraw();
+}
 function zoomAt(newZoom,screenX,screenY){const before=unproject(screenX,screenY);zoom=Math.max(5,Math.min(18.5,newZoom));const after=unproject(screenX,screenY);const c=merc(center.lat,center.lon,zoom);const a=merc(before.lat,before.lon,zoom),b=merc(after.lat,after.lon,zoom);center=unmerc(c.x+(a.x-b.x),c.y+(a.y-b.y),zoom);queueDraw();}
 let profileBackground=null;
 // Canvas CSS height can change on mobile Safari without a window resize event.
@@ -501,7 +511,7 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenus();});
 for(const id of ['showPoints','showNames','showWholeTrack','showGpsGaps'])$(id).addEventListener('change',()=>{queueDraw();window.workspaceNotifyChange?.();});
 $('play').onclick=togglePlay;$('restart').onclick=()=>{playing=false;$('play').textContent='▶ נגן';setTime(t0);};$('speed').onchange=e=>{speed=Number(e.target.value);window.workspaceNotifyChange?.();};$('timeline').oninput=e=>setTime(replayAxis.rawAtProgress(Number(e.target.value)/1000));
-$('follow').onchange=e=>{follow=e.target.checked;window.workspaceNotifyChange?.();};$('fitTrack').onclick=()=>{fitTrack();window.workspaceNotifyChange?.();};$('zoomIn').onclick=()=>{zoomAt(zoom+.8,dispW/2,dispH/2);window.workspaceNotifyChange?.();};$('zoomOut').onclick=()=>{zoomAt(zoom-.8,dispW/2,dispH/2);window.workspaceNotifyChange?.();};
+$('follow').onchange=e=>{follow=e.target.checked;window.workspaceNotifyChange?.();};$('fitTrack').onclick=()=>{follow=false;$('follow').checked=false;fitTrack();window.workspaceNotifyChange?.();};$('zoomIn').onclick=()=>{zoomAt(zoom+.8,dispW/2,dispH/2);window.workspaceNotifyChange?.();};$('zoomOut').onclick=()=>{zoomAt(zoom-.8,dispW/2,dispH/2);window.workspaceNotifyChange?.();};
 const options=$('pointOptions');POINTS.forEach(p=>{let o=document.createElement('option');o.value=p.code;o.label=p.he;options.appendChild(o);});
 function findPoint(){const s=$('search').value.trim().toLocaleLowerCase('he-IL');if(!s)return;const p=POINTS.find(p=>p.code.toLowerCase()===s||p.he===s)||POINTS.find(p=>p.he.includes(s)||p.code.toLowerCase().includes(s));if(!p){$('findStatus').textContent='לא נמצאה נקודה.';return;}selected=p;center={lat:p.lat,lon:p.lng};zoom=Math.max(zoom,11);showInfo(p);$('findStatus').textContent=`נמצאה ${p.code} · ${p.he}`;queueDraw();window.workspaceNotifyChange?.();}
 $('find').onclick=findPoint;$('search').addEventListener('keydown',e=>{if(e.key==='Enter')findPoint();});

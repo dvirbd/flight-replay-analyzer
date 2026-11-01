@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.7.3 — Accurate route fitting on narrow mobile maps (2026-11-02)
+
+- Compute map-fit zoom from the full Web Mercator track bounds at the real canvas width/height; remove the old artificial 1px projected extent.
+- Fill the available map dimension while allowing slight, device-aware room for the aircraft icon and controls.
+- Fit against current layout dimensions, center in the safe map region, and disable camera-follow when the user presses fit.
+- Add regression checks for portrait/landscape phones, desktop, local tracks and stationary flights.
+
+
 ## v1.7.2 — Restore slide-out mobile tools (2026-11-02)
 
 - Remove the compact bottom panel, which was obscured by the live-leg playback area on phones.

@@ -9,6 +9,7 @@ const siteFiles = [
   'assets/time-axis.js',
   'assets/gps-clean.js',
   'assets/stable-heading.js',
+  'assets/map-fit.js',
   'assets/myflightbook-csv.js',
   'assets/import-router.js',
   'assets/app.js',
