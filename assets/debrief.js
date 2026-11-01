@@ -503,7 +503,7 @@ function renderDrawer(){
    </div></details>`;
  }
  html+='</div>';
- html+='<p class="navNote">זמן התכנון מחושב ממרחק ומהמהירות שהוגדרה בקובץ (ללא תיקון רוח/TAS). שדה המראה ונחיתה מזוהים לפי טבלת נקודות ARP, ללא מיפוי גבולות CTR. GPS altitude אינו גובה ברומטרי. תוויות המעבר הן זיהוי אלגוריתמי, לא ציון לטייס.</p>';
+ html+='<p class="navNote">זמן התכנון מחושב ממרחק ומהמהירות שהוגדרה בקובץ (ללא תיקון רוח/TAS). שדה המראה ונחיתה מזוהים לפי טבלת נקודות ARP, ללא מיפוי גבולות CTR. ${window.replayAltitudeLabel==='PALT (MyFlightbook)'?'נתוני הגובה מקורם ב־PALT של MyFlightbook.':'GPS altitude אינו גובה ברומטרי.'} תוויות המעבר הן זיהוי אלגוריתמי, לא ציון לטייס.</p>';
  $nav('navDrawerBody').innerHTML=html;
 }
 
