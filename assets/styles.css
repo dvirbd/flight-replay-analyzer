@@ -243,3 +243,53 @@ hr{border:0;height:1px;background:var(--border);margin:12px 0}.notice{border:1px
 .navEditActions{display:flex;gap:6px}
 .navBoundaryControl{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:10px 0 0;padding:8px 10px;background:#162d47;border:1px dashed #59748d;border-radius:7px;font-size:12px;color:#dbe7f6}
 .navBoundaryControl button{white-space:nowrap}
+
+/* Mobile map-first UI: drawer is hidden until requested, map keeps its viewport.
+ * Pinch and pan use pointer events on the canvas; page/UI elements still scroll.
+ */
+.mobileToolsToggle,.mobileToolsClose{display:none}
+.mobileToolsBackdrop[hidden]{display:none!important}
+@media(max-width:720px){
+ .shell,.shell:has(.view.is-split){
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr);
+  height:calc(100dvh - 208px);
+ }
+ .view{grid-column:1;grid-row:1;min-width:0;min-height:0}
+ .shell .sidebar,body .shell:has(.view.is-split) .sidebar{
+  position:fixed;inset:0 0 0 auto;
+  width:min(90vw,390px);height:100dvh;
+  z-index:42;overflow-y:auto;padding:56px 12px 18px;
+  background:#091428;border:0;border-left:1px solid #314965;
+  transform:translateX(105%);visibility:hidden;
+  transition:transform .2s ease,visibility .2s ease;
+  overscroll-behavior:contain;
+ }
+ body.mobile-sidebar-open .shell .sidebar,
+ body.mobile-sidebar-open .shell:has(.view.is-split) .sidebar{
+  transform:translateX(0);visibility:visible;overflow-y:auto;padding:56px 12px 18px;
+ }
+ .mobileToolsBackdrop:not([hidden]){
+  position:fixed;inset:0;z-index:41;
+  background:rgba(1,9,22,.72);
+ }
+ .mobileToolsToggle{
+  display:block;position:absolute;left:9px;top:9px;z-index:13;
+  background:#10314b;border:1px solid #4d7893;
+  border-radius:10px;box-shadow:0 4px 20px #0008;
+  padding:9px 11px;font-weight:700;min-height:42px;max-width:50%;
+ }
+ .mobileToolsClose{
+  display:block;position:sticky;top:-50px;
+  width:100%;margin:-45px 0 12px;
+  border:1px solid #466582;background:#173650;
+  padding:11px 12px;z-index:2;
+ }
+ .mapStatus{top:59px;left:9px;max-width:190px}
+ .mapTitle{max-width:55%;overflow:hidden;text-overflow:ellipsis}
+ .mapControls{right:8px;bottom:12px;max-width:calc(100% - 16px);flex-wrap:wrap}
+ body.mobile-sidebar-open{overflow:hidden}
+}
+@media(prefers-reduced-motion:reduce){
+ .sidebar{transition:none!important}
+}

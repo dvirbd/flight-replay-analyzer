@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.7.0 — Stable on-ground aircraft heading and mobile map controls (2026-11-01)
+
+- Stabilize the drawn aircraft orientation based on confirmed GPS displacement rather than single jittery stationary samples, deterministically for reverse/forward scrubbing and without modifying track data.
+- Support two-finger pinch zoom anchored at the touch midpoint, with simultaneous pan, continuing one-finger pan after a gesture and preventing accidental waypoint selection.
+- On phones, show the map by default and move the full import, navigation, search, flight stats and altitude sidebar into a dismissible drawer; keep playback accessible.
+- Add regression tests for holding-position GPS jitter, genuine turns, segment boundaries, mobile UI bindings and distribution.
+
+
 ## v1.6.4 — MyFlightbook raw CSV import (2026-11-01)
 
 - Import MyFlightbook CSV alongside existing GPX, GPS JSON, NavAid flight plans and debrief bundles, including mixed CSV + NavAid drops.

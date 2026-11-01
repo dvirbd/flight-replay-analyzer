@@ -7,7 +7,8 @@
 </head>
 <body>
 <div class="shell">
-<aside class="sidebar">
+<aside class="sidebar" id="sidebar">
+  <button id="mobileToolsClose" class="mobileToolsClose" type="button" aria-label="סגור כלי תחקור">✕ סגור כלים</button>
   <section class="panel localLibrary" aria-label="ספריית תחקירים מקומית">
     <h2>▣ התחקירים שלי <small class="muted">מקומי בלבד</small></h2>
     <label class="field"><span>שם התחקיר הנוכחי</span><input id="workspaceName" type="text" maxlength="100" placeholder="למשל ראש פינה וחיפה · 24.10.2026" autocomplete="off"></label>
@@ -65,7 +66,8 @@
   </section>
   <div class="foot" style="padding:2px 6px 10px">הקבצים נשארים בדפדפן שלך ואינם נשלחים לשרת · המפות נטענות מספקי מפות חיצוניים · לא לניווט מבצעי</div>
 </aside>
-<div class="view"><canvas id="map" aria-label="מפה אינטראקטיבית של הטיסה"></canvas><section class="navDrawer" id="navDrawer" hidden aria-label="טבלת תחקור ניווטים">
+<div id="mobileToolsBackdrop" class="mobileToolsBackdrop" hidden></div>
+<div class="view"><button id="mobileToolsToggle" class="mobileToolsToggle" type="button" aria-controls="sidebar" aria-expanded="false">☰ תחקור וכלים</button><canvas id="map" aria-label="מפה אינטראקטיבית של הטיסה"></canvas><section class="navDrawer" id="navDrawer" hidden aria-label="טבלת תחקור ניווטים">
   <header class="navDrawerHead"><div class="drawerHeading"><h2>תחקור ניווט — תכנון מול ביצוע</h2><div class="muted small" id="navDrawerSubtitle"></div><select id="navDrawerPlanSelect" aria-label="בחירת ניווט בתחקור"></select></div><button id="closeNavDetails" type="button">✕ סגור</button></header>
   <div id="navDrawerBody"></div>
   <div class="navDrawerFoot">זמני התכנון לפי מהירות הקובץ (IAS כקירוב חישובי, ללא רוח/TAS) · גובהי GPS אינם גובה ברומטרי; CSV של MyFlightbook משתמש ב־PALT · סיווג מעבר הוא הערכה אלגוריתמית</div>
@@ -139,6 +141,7 @@
 <script src="assets/cvfr-points.js" defer></script>
 <script src="assets/time-axis.js" defer></script>
 <script src="assets/gps-clean.js" defer></script>
+<script src="assets/stable-heading.js" defer></script>
 <script src="assets/myflightbook-csv.js" defer></script>
 <script src="assets/import-router.js" defer></script>
 <script src="assets/app.js" defer></script>

@@ -8,6 +8,7 @@ const siteFiles = [
   'assets/cvfr-points.js',
   'assets/time-axis.js',
   'assets/gps-clean.js',
+  'assets/stable-heading.js',
   'assets/myflightbook-csv.js',
   'assets/import-router.js',
   'assets/app.js',

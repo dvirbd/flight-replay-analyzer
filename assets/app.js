@@ -1,4 +1,4 @@
-// Flight Replay Analyzer v1.6.4
+// Flight Replay Analyzer v1.7.0
 // Browser-only file processing. Map imagery is loaded from the selected external providers.
 // The bundled starter route is synthetic. Do not add private flight logs to the repository.
 
@@ -66,6 +66,8 @@ let at=t0,playing=false,speed=60,follow=false,lastFrame=0;
 let zoom=10,center={lat:32.78,lon:35.23};
 let dpr=1,dispW=1,dispH=1,selected=null,lastPos=null;
 let dragging=false,dragPos=null,startCenter=null,moved=false;
+const mapPointers=new Map();
+let pinch=null,tapSuppressed=false;
 const stats={};const cache=new Map(); const MAX_CACHE=900;
 let base='esriTopo',chart='CVFR',opacity=.8,chartAutoOff=false;
 const loadedCount={};const failedCount={};let baselineFallback=false;
@@ -109,9 +111,10 @@ function currentState(ms){
  // GPX may hold more than one track segment: do not invent motion across the gap.
  if((b.segmentStart || replayAxis.isCut(a.t,b.t)) && ms<b.t) return {...a,i,gs:0};
  const f=b.t>a.t?clamp((ms-a.t)/(b.t-a.t),0,1):0;
- let angleDiff=((b.hdg-a.hdg+540)%360)-180;
+ const aHeading=a.displayHdg??a.hdg,bHeading=b.displayHdg??b.hdg;
+ let angleDiff=((bHeading-aHeading+540)%360)-180;
  const aAlt=Number.isFinite(a.alt)?a.alt:null,bAlt=Number.isFinite(b.alt)?b.alt:null;
- return {i,lat:lerp(a.lat,b.lat,f),lon:lerp(a.lon,b.lon,f),alt:aAlt!==null&&bAlt!==null?lerp(aAlt,bAlt,f):(aAlt??bAlt),acc:Number.isFinite(a.acc)&&Number.isFinite(b.acc)?lerp(a.acc,b.acc,f):null,dist:lerp(a.dist,b.dist,f),gs:hasRealTimes?lerp(a.gs,b.gs,f):null,hdg:(a.hdg+angleDiff*f+360)%360};
+ return {i,lat:lerp(a.lat,b.lat,f),lon:lerp(a.lon,b.lon,f),alt:aAlt!==null&&bAlt!==null?lerp(aAlt,bAlt,f):(aAlt??bAlt),acc:Number.isFinite(a.acc)&&Number.isFinite(b.acc)?lerp(a.acc,b.acc,f):null,dist:lerp(a.dist,b.dist,f),gs:hasRealTimes?lerp(a.gs,b.gs,f):null,hdg:(aHeading+angleDiff*f+360)%360};
 }
 function queueDraw(){if(queueDraw.pending)return;queueDraw.pending=true;requestAnimationFrame(()=>{queueDraw.pending=false;draw();});} queueDraw.pending=false;
 function loadTile(key,src,z,x,y){let rec=cache.get(key);if(rec)return rec; const img=new Image();rec={state:'loading',img,at:Date.now(),src};cache.set(key,rec);img.onload=()=>{rec.state='ok'; loadedCount[src]=(loadedCount[src]||0)+1;queueDraw();};img.onerror=()=>{rec.state='error';failedCount[src]=(failedCount[src]||0)+1;queueDraw();}; img.src=sources[src].url(z,x,y);if(cache.size>MAX_CACHE){for(const [k,v] of cache){if(v.state!=='loading'){cache.delete(k);if(cache.size<=MAX_CACHE-80)break;}}}return rec;}
@@ -482,12 +485,100 @@ $('find').onclick=findPoint;$('search').addEventListener('keydown',e=>{if(e.key=
 function showInfo(p){$('info').style.display='block';$('infoBody').innerHTML=`<b>${p.code}</b> — ${p.he}<div class="muted">${p.type} · ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</div>`;}
 $('closeInfo').onclick=()=>{$('info').style.display='none';selected=null;queueDraw();};
 canvas.addEventListener('wheel',e=>{e.preventDefault();const r=canvas.getBoundingClientRect();zoomAt(zoom+(e.deltaY<0?.6:-.6),e.clientX-r.left,e.clientY-r.top);window.workspaceNotifyChange?.();},{passive:false});
-canvas.addEventListener('pointerdown',e=>{if(e.button!==0&&e.pointerType==='mouse')return;dragging=true;moved=false;dragPos={x:e.clientX,y:e.clientY};startCenter=merc(center.lat,center.lon,zoom);canvas.classList.add('dragging');canvas.setPointerCapture(e.pointerId);});
-canvas.addEventListener('pointermove',e=>{if(!dragging)return;const dx=e.clientX-dragPos.x,dy=e.clientY-dragPos.y;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;if(moved){center=unmerc(startCenter.x-dx,startCenter.y-dy,zoom);follow=false;$('follow').checked=false;queueDraw();}});
-canvas.addEventListener('pointerup',e=>{if(!dragging)return;dragging=false;window.workspaceNotifyChange?.();canvas.classList.remove('dragging');if(!moved){let q=canvas.getBoundingClientRect(),x=e.clientX-q.left,y=e.clientY-q.top,near=null,dist=16;for(const p of POINTS){let pt=project(p.lat,p.lng),d=Math.hypot(x-pt.x,y-pt.y);if(d<dist){dist=d;near=p;}}if(near){selected=near;showInfo(near);queueDraw();}}});
-canvas.addEventListener('pointercancel',()=>{dragging=false;canvas.classList.remove('dragging');});
+// Pointer Events handle drag (one finger or mouse) and anchored pinch zoom.
+// Keep a stable GPS coordinate beneath the two-finger midpoint as it moves.
+function canvasPointer(e){
+ const r=canvas.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};
+}
+function beginPinch(){
+ if(mapPointers.size<2)return;
+ const [a,b]=[...mapPointers.values()];
+ const midpoint={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+ pinch={zoom,anchor:unproject(midpoint.x,midpoint.y),
+  distance:Math.max(1,Math.hypot(b.x-a.x,b.y-a.y))};
+ dragging=false;moved=true;tapSuppressed=true;
+}
+function stopFollowing(){follow=false;$('follow').checked=false;}
+canvas.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='mouse'&&e.button!==0)return;
+ mapPointers.set(e.pointerId,canvasPointer(e));
+ canvas.setPointerCapture?.(e.pointerId);
+ if(mapPointers.size===1){
+  dragging=true;moved=false;tapSuppressed=false;pinch=null;
+  dragPos={x:e.clientX,y:e.clientY};startCenter=merc(center.lat,center.lon,zoom);
+ }else beginPinch();
+ canvas.classList.add('dragging');
+});
+canvas.addEventListener('pointermove',e=>{
+ if(!mapPointers.has(e.pointerId))return;
+ mapPointers.set(e.pointerId,canvasPointer(e));
+ if(mapPointers.size>=2){
+  if(!pinch)beginPinch();
+  const [a,b]=[...mapPointers.values()];
+  const midpoint={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+  const distance=Math.max(1,Math.hypot(b.x-a.x,b.y-a.y));
+  zoom=clamp(pinch.zoom+Math.log2(distance/pinch.distance),5,18.5);
+  const location=merc(pinch.anchor.lat,pinch.anchor.lon,zoom);
+  center=unmerc(location.x-(midpoint.x-dispW/2),
+    location.y-(midpoint.y-dispH/2),zoom);
+  stopFollowing();queueDraw();return;
+ }
+ if(!dragging)return;
+ const dx=e.clientX-dragPos.x,dy=e.clientY-dragPos.y;
+ if(Math.abs(dx)+Math.abs(dy)>4)moved=true;
+ if(moved){
+  center=unmerc(startCenter.x-dx,startCenter.y-dy,zoom);
+  stopFollowing();queueDraw();
+ }
+});
+function endMapPointer(e,cancelled=false){
+ if(!mapPointers.has(e.pointerId))return;
+ mapPointers.delete(e.pointerId);
+ try{if(canvas.hasPointerCapture?.(e.pointerId))canvas.releasePointerCapture(e.pointerId);}catch{}
+ if(mapPointers.size){
+  // Continue panning seamlessly with the remaining finger after a pinch.
+  if(mapPointers.size===1){
+   pinch=null;dragging=true;moved=true;tapSuppressed=true;
+   const p=[...mapPointers.values()][0],rect=canvas.getBoundingClientRect();
+   dragPos={x:p.x+rect.left,y:p.y+rect.top};
+   startCenter=merc(center.lat,center.lon,zoom);
+  }else beginPinch();
+  return;
+ }
+ const tapped=!cancelled&&!moved&&!tapSuppressed;
+ dragging=false;pinch=null;canvas.classList.remove('dragging');
+ window.workspaceNotifyChange?.();
+ if(tapped){
+  const q=canvasPointer(e);let near=null,dist=16;
+  for(const p of POINTS){
+   const pt=project(p.lat,p.lng),d=Math.hypot(q.x-pt.x,q.y-pt.y);
+   if(d<dist){dist=d;near=p;}
+  }
+  if(near){selected=near;showInfo(near);queueDraw();}
+ }
+}
+canvas.addEventListener('pointerup',e=>endMapPointer(e));
+canvas.addEventListener('pointercancel',e=>endMapPointer(e,true));
 profile.addEventListener('click',e=>{let r=profile.getBoundingClientRect(),f=Math.max(0,Math.min(1,(e.clientX-r.left-8)/(r.width-16)));setTime(replayAxis.rawAtProgress(f));});
 window.addEventListener('resize',resize);
+// On narrow screens, the debrief/search sidebar is an optional overlay.
+// Keep the interactive map and replay timeline visible when the panel closes.
+function setMobileTools(open){
+ const narrow=window.matchMedia('(max-width: 720px)').matches;
+ const active=Boolean(open&&narrow);
+ document.body.classList.toggle('mobile-sidebar-open',active);
+ $('mobileToolsToggle').setAttribute('aria-expanded',String(active));
+ $('mobileToolsBackdrop').hidden=!active;
+ if(active)$('mobileToolsClose').focus();
+ else if(open===false && narrow)$('mobileToolsToggle').focus();
+}
+$('mobileToolsToggle').addEventListener('click',()=>setMobileTools(!document.body.classList.contains('mobile-sidebar-open')));
+$('mobileToolsClose').addEventListener('click',()=>setMobileTools(false));
+$('mobileToolsBackdrop').addEventListener('click',()=>setMobileTools(false));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('mobile-sidebar-open'))setMobileTools(false);});
+window.addEventListener('resize',()=>{
+ if(!window.matchMedia('(max-width: 720px)').matches)setMobileTools(false);
+});
 // When a raster provider is blocked, switch the basemap automatically, without touching the chart layer.
 setInterval(()=>{if(base==='esriTopo'&&!baselineFallback&&(failedCount.esriTopo||0)>=5&&(loadedCount.esriTopo||0)===0){baselineFallback=true;base='carto';sel.value='carto';$('findStatus').textContent='מפת Esri לא נטענה, עברתי אוטומטית למפת Carto.';queueDraw();}},2300);
 // Data importer — JSON recordings from NavAid and standard GPX track/route files.
@@ -551,6 +642,8 @@ function normalizeRaw(raw, name, format){
  }
  valid[0].hdg=valid[1].hdg;
  if(valid.length>1&&!valid[1].segmentStart)valid[0].gs=valid[1].gs;
+ const stabilized=FlightHeading.stabilizedHeadings(valid);
+ for(let i=0;i<valid.length;i++)valid[i].displayHdg=stabilized[i];
  const altitudeCount=valid.filter(p=>Number.isFinite(p.alt)).length;
  const accuracyCount=valid.filter(p=>Number.isFinite(p.acc)).length;
  return {points:valid,title:name||'טיסה ללא שם',format,synthetic,altitudeCount,accuracyCount,

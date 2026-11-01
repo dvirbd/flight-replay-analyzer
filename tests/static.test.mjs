@@ -8,14 +8,15 @@ const read = file => readFileSync(resolve(root, file), 'utf8');
 
 test('entrypoint references all local runtime assets in order', () => {
   const html = read('index.html');
-  const files = ['assets/styles.css','assets/cvfr-points.js','assets/time-axis.js','assets/gps-clean.js','assets/app.js','assets/debrief.js'];
+  const files = ['assets/styles.css','assets/cvfr-points.js','assets/time-axis.js','assets/gps-clean.js','assets/stable-heading.js','assets/app.js','assets/debrief.js'];
   for (const f of files) {
     assert.ok(existsSync(resolve(root, f)), `${f} is missing`);
     assert.ok(html.includes(`"${f}"`), `${f} is not linked`);
   }
   assert.ok(html.indexOf('assets/cvfr-points.js') < html.indexOf('assets/time-axis.js'));
   assert.ok(html.indexOf('assets/time-axis.js') < html.indexOf('assets/gps-clean.js'));
-  assert.ok(html.indexOf('assets/gps-clean.js') < html.indexOf('assets/app.js'));
+  assert.ok(html.indexOf('assets/gps-clean.js') < html.indexOf('assets/stable-heading.js'));
+  assert.ok(html.indexOf('assets/stable-heading.js') < html.indexOf('assets/app.js'));
   assert.ok(html.indexOf('assets/app.js') < html.indexOf('assets/debrief.js'));
   assert.ok(!html.includes('unpkg.com/leaflet'), 'Leaflet CDN must not be required');
 });
