@@ -109,7 +109,7 @@ function findSegment(ms){let lo=0,hi=TRACK.length-1;while(lo<hi){let m=(lo+hi+1)
 function currentState(ms){
  let i=findSegment(ms),a=TRACK[i],b=TRACK[Math.min(i+1,TRACK.length-1)];
  // GPX may hold more than one track segment: do not invent motion across the gap.
- if((b.segmentStart || replayAxis.isCut(a.t,b.t)) && ms<b.t) return {...a,i,gs:0};
+ if((b.segmentStart || replayAxis.isCut(a.t,b.t)) && ms<b.t) return {...a,i,gs:0,hdg:a.displayHdg??a.hdg};
  const f=b.t>a.t?clamp((ms-a.t)/(b.t-a.t),0,1):0;
  const aHeading=a.displayHdg??a.hdg,bHeading=b.displayHdg??b.hdg;
  let angleDiff=((bHeading-aHeading+540)%360)-180;

@@ -52,6 +52,6 @@ test('mobile UI includes an accessible sidebar toggle and multitouch geometry',(
  assert.match(app,/pinch\.anchor/);
  assert.match(html,/id="mobileToolsToggle"[^>]*aria-controls="sidebar"/);
  assert.match(html,/id="mobileToolsClose"/);
- assert.match(css,/body\.mobile-sidebar-open \.sidebar/);
+ assert.match(css,/body\.mobile-sidebar-open \.shell \.sidebar/);
  assert.match(css,/\.mobileToolsToggle/);
 });
