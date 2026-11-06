@@ -31,7 +31,9 @@ function localState(t){const p=currentState(t);return {lat:p.lat,lng:p.lon,alt:p
 function dot(a,u){return a.x*u.x+a.y*u.y;}
 function cross(a,u){return a.x*u.y-a.y*u.x;}
 function legErrorNM(position,a,b){
- const v=posXY(b.lat,b.lng,a),q=posXY(position.lat,position.lng,a),den=v.x*v.x+v.y*v.y;
+ const longitude=position.lng??position.lon;
+ if(!Number.isFinite(position.lat)||!Number.isFinite(longitude))return null;
+ const v=posXY(b.lat,b.lng,a),q=posXY(position.lat,longitude,a),den=v.x*v.x+v.y*v.y;
  if(den<1e-9)return Math.hypot(q.x,q.y);
  const t=Math.max(0,Math.min(1,dot(q,v)/den));
  return Math.hypot(q.x-t*v.x,q.y-t*v.y);
@@ -296,6 +298,11 @@ function deviationAtPosition(pos,plan,from,to){
 function fmtDeviation(nm){
  return Number.isFinite(nm)?(nm*1.852).toFixed(2)+' ק״מ · '+fmt(nm)+' NM':'—';
 }
+// Split the units across two lines so values fit the same three equal cards
+// used by the timing readout on phones.
+function fmtDeviationCompact(nm){
+ return Number.isFinite(nm)?(nm*1.852).toFixed(2)+' ק״מ\n'+fmt(nm)+' NM':'—';
+}
 function windowStats(from,to,a,b,waypoints=null){
  if(!Number.isFinite(from)||!Number.isFinite(to)||to<=from)return null;
  if(crossesRecordingGap(from,to))return null;
@@ -349,6 +356,7 @@ function computeMetrics(plan,prefix){
     deltaLeg:actualLeg!==null&&leg?.plannedMs!==null?actualLeg-leg.plannedMs:null,altTarget:leg?.alt??null,
     speed:leg?.speed??null,dist:leg?.dist??null,actualAlt:actualAt&&Number.isFinite(actualAt.alt)?actualAt.alt*FT:null,samples,merged};
  });
+ plan.deviationMode=publishedMode()?'published':'planned';
 }
 // Derive plan order from the GPS recording rather than upload order. Every
 // route is matched independently once, so a later plan is not pushed beyond
@@ -557,9 +565,9 @@ function updateLiveStrip(data){
  put('navLivePlanned',fmtDuration(data.planned??null));
  put('navLiveActual',fmtDuration(data.actual??null));
  put('navLiveDelta',signedTime(data.delta??null));
- put('navDeviationNow',fmtDeviation(data.deviation));
- put('navDeviationAverage',fmtDeviation(data.stats?.xteAvg));
- put('navDeviationMax',fmtDeviation(data.stats?.xteMax));
+ put('navDeviationNow',fmtDeviationCompact(data.deviation));
+ put('navDeviationAverage',fmtDeviationCompact(data.stats?.xteAvg));
+ put('navDeviationMax',fmtDeviationCompact(data.stats?.xteMax));
  const published=publishedMode();
  const exceeds=published&&Number.isFinite(data.deviation)&&data.deviation*1.852>1;
  $nav('navDeviationNow').className=exceeds?'navDeviationOver':'';
@@ -594,6 +602,10 @@ function updateCurrent(){
   return;
  }
  const t=at;
+ // Revalidate cached leg statistics against the active source. This also
+ // covers restored sessions and CVFR references loaded after the flight.
+ const mode=publishedMode()?'published':'planned';
+ if(p.deviationMode!==mode)computeMetrics(p,planPrefix(p));
  const context=replayNavigationContext(t),selected=context.planIndex;
  const planLabel=`ניווט ${activePlan+1}/${plans.length}`;
  if(context.kind==='gap' || context.kind==='unresolved'){
@@ -606,8 +618,11 @@ function updateCurrent(){
   const sp=plans[context.planIndex];
   const label=sp.wps[context.from].name+' → '+sp.wps[context.to].name;
   const planned=sp.legs[context.from]?.plannedMs??null;
+  const pos=currentState(t);
+  const deviation=deviationAtPosition(pos,sp,context.from,context.to);
   updateLiveStrip({plan:`ניווט ${context.planIndex+1}/${plans.length}`,leg:label,
-   note:'זוהה לפי מיקום בלבד · זמן לג לא ניתן למדידה',planned});
+   note:'זוהה לפי מיקום בלבד · זמן לג לא ניתן למדידה',planned,
+   deviation,noRoute:publishedMode()&&!matchingCvfrRoutes(sp,context.from,context.to)});
   box.textContent=label+' · הזדהות לפי GPS שחזר, ללא שעת חליפה משוחזרת';
   return;
  }

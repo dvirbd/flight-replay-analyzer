@@ -7,7 +7,7 @@ A **browser-only** aviation GPS replay and navigation-debrief application for Na
 ## Features
 
 - **Selectable deviation calculation:** Settings → published CVFR reference import, independent vector overlay and route-line comparison, and a separate XTE calculation mode. Original straight NavAid XTE is the default. Published mode updates regular leg debrief, bottom player and PDF row summaries; unmatched reference legs remain explicitly unavailable rather than silently falling back. Switch back instantly without changing waypoint times or GPS.
-- **Dual-unit XTE strip:** current, mean and maximum leg deviation in km and NM; reference width ±1 km (user-supplied assumption) is informational rather than regulatory validation.
+- **Dual-unit XTE strip:** current, mean and maximum leg deviation in km and NM. The three cards align exactly below the timing cards, and a calculation method switch affects both the live XTE and completed-leg summaries; reference width ±1 km (user-supplied assumption) is informational rather than regulatory validation.
 
 - **Experimental published-CVFR vector routes:** import a locally converted CVFR2026 vector reference JSON, draw genuine route centerlines (independent of the existing CVFR raster map), and compare recorded positions with the matching current NavAid leg. Both switches default **off**; **חזור לתחקור הרגיל** instantly restores existing map and leg calculations. The reference remains local to the browser and is never uploaded.
 

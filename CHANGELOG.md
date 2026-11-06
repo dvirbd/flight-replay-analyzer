@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.8.2 — Live XTE coordinate and source consistency (2026-11-06)
+
+- Fix live current-XTE not showing because the replay state uses `lon`, whereas the original distance function used `lng`; accept both without mutating recorded positions.
+- For GPS recoveries that identify a leg spatially but not its crossing times, display current XTE while keeping unmeasurable full-leg metrics blank.
+- Tag computed per-leg summaries with their calculation source and refresh when a restored or imported reference changes method.
+- Align the three deviation cards under the three timing cards with identical grid sizes and two-line km/NM values; keep map sizing responsive.
+
+
 ## v1.8.1 — CVFR deviation calculation as optional source (2026-11-06)
 
 - Move published-CVFR file import, map visibility, comparison overlay and restore button to Settings.
