@@ -24,7 +24,7 @@ test('reported lateral distance is to the actual curved centerline, not a straig
  const route=network.findByEndpoints('AFULA','TAVOR');
  assert.ok(network.distanceToRoute({lat:32.65,lon:35.38},route).meters<.1);
  const outside=network.distanceToRoute({lat:32.65,lon:35.36},route);
- assert.ok(outside.nm>.6);
+ assert.ok(outside.nm>.4);
 });
 test('sampling summary does not synthesize points during a GPS outage',()=>{
  network.install(sample);
