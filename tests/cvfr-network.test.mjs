@@ -36,7 +36,7 @@ test('sampling summary does not synthesize points during a GPS outage',()=>{
  assert.ok(result.medianNm<.001);
  assert.equal(network.summarize(pts,[],0,200500),null);
 });
-test('comparison is explicitly opt-in and the original calculated leg remains unchanged',()=>{
+test('published comparison is opt-in and selection switches regular XTE without modifying waypoint times',()=>{
  const app=readFileSync(new URL('../assets/app.js',import.meta.url),'utf8');
  const nav=readFileSync(new URL('../assets/debrief.js',import.meta.url),'utf8');
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
@@ -46,5 +46,11 @@ test('comparison is explicitly opt-in and the original calculated leg remains un
  assert.match(html,/<input id="showPublishedCvfr" type="checkbox" disabled>/);
  assert.match(html,/<input id="comparePublishedCvfr" type="checkbox" disabled>/);
  assert.match(html,/id="publishedCvfrReset"/);
- assert.match(nav,/const deviation=legErrorNM\(pos,p\.wps\[from\.i\],p\.wps\[to\.i\]\)/);
+ assert.match(html,/id="deviationMethod"/);
+ assert.match(app,/window\.replayDeviationMethod=/);
+ assert.match(nav,/function deviationAtPosition/);
+ assert.match(nav,/window\.navRecalculateDeviationMetrics=/);
+ assert.match(nav,/const deviation=deviationAtPosition\(pos,p,from\.i,to\.i\)/);
+ assert.match(nav,/const actualLeg=timedLeg/);
+ assert.match(nav,/xteAvg:distances\.length/);
 });

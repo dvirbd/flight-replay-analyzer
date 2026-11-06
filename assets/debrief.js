@@ -301,10 +301,11 @@ function windowStats(from,to,a,b,waypoints=null){
  if(crossesRecordingGap(from,to))return null;
  const published=publishedMode();
  const legs=waypoints||[a,b],routes=[];
+ let hasMatchedRoute=true;
  if(published){
   for(let i=0;i<legs.length-1;i++){
    const route=FlightCVFRNetwork.findByEndpoints(legs[i].name,legs[i+1].name);
-   if(!route)return null;
+   if(!route){hasMatchedRoute=false;break;}
    routes.push(route);
   }
  }
@@ -314,13 +315,15 @@ function windowStats(from,to,a,b,waypoints=null){
  for(const p of states){
   if(Number.isFinite(p.alt))alt.push(p.alt*FT);
   const distance=published?
-   FlightCVFRNetwork.nearestOnRoutes({lat:p.lat,lon:p.lng??p.lon},routes)?.nm:
+   (hasMatchedRoute?FlightCVFRNetwork.nearestOnRoutes({lat:p.lat,lon:p.lng??p.lon},routes)?.nm:null):
    legErrorNM(p,a,b);
   if(Number.isFinite(distance))distances.push(distance);
  }
- if(!distances.length)return null;
+ if(!distances.length&&!alt.length)return null;
  alt.sort((x,y)=>x-y);
- return {xteAvg:distances.reduce((a,b)=>a+b,0)/distances.length,xteMax:Math.max(...distances),altMedian:alt.length?alt[Math.floor(alt.length/2)]:null,
+ return {xteAvg:distances.length?distances.reduce((a,b)=>a+b,0)/distances.length:null,
+  xteMax:distances.length?Math.max(...distances):null,
+  altMedian:alt.length?alt[Math.floor(alt.length/2)]:null,
   altMin:alt.length?alt[0]:null,altMax:alt.length?alt.at(-1):null};
 }
 function computeMetrics(plan,prefix){
