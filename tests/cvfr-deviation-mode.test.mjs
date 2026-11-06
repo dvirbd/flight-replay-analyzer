@@ -44,7 +44,7 @@ test('bottom deviation strip is sibling to time metrics inside navigation strip'
  assert.ok(x.indexOf('class="navLiveMetrics"')<x.indexOf('class="navLiveDeviation"'));
  for(const name of ['navDeviationNow','navDeviationAverage','navDeviationMax','navDeviationSource'])
   assert.match(x,new RegExp('id="'+name+'"'));
- assert.match(css,/\.navLiveDeviation\{grid-column:1\/-1/);
+ assert.match(css,/\.navLiveDeviation\{\s*grid-column:2;grid-row:2/);
 });
 test('missing published route has no accidental straight-line fallback and does not blank the altitude statistics',()=>{
  assert.match(nav,/if\(!route\)\{hasMatchedRoute=false;break;\}/);
