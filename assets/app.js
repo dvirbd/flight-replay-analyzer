@@ -390,7 +390,11 @@ function drawPoints(pos){
 function draw(){
  if(canvasNeedsResize()){resize();return;}
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,dispW,dispH);drawOfflineGrid();tileLayer(base,1);drawChartHQ();
- const pos=currentState(at);lastPos=pos;drawPoints(pos);drawRoute(pos);if(typeof window.navDrawOverlay==='function')window.navDrawOverlay();
+ const pos=currentState(at),published=updatePublishedComparison(pos);
+ drawPublishedNetwork(published);
+ lastPos=pos;drawPoints(pos);drawRoute(pos);
+ if(typeof window.navDrawOverlay==='function')window.navDrawOverlay();
+ drawPublishedMarker(pos,published);
  $('clock').textContent=hasRealTimes?formatTime(at):durFormat(at-t0);$('elapsed').textContent=durFormat(replayAxis.rawToAxis(at))+' / '+durFormat(replayAxis.total);$('timeline').value=Math.round(replayAxis.progressAtRaw(at)*1000);
  $('gs').textContent=hasRealTimes&&Number.isFinite(pos.gs)?Math.round(pos.gs):'—';$('alt').textContent=Number.isFinite(pos.alt)?Math.round(pos.alt*3.28084).toLocaleString('en-US'):'—';$('acc').textContent=Number.isFinite(pos.acc)?Math.round(pos.acc):'—';$('dist').textContent=(pos.dist/1852).toFixed(1);
  const st=$('mapStatus'),ls=$('loadStatus'),chartLoad=loadedCount[chart]||0,baseLoad=loadedCount[base]||0,chartErr=failedCount[chart]||0,baseErr=failedCount[base]||0;
@@ -401,6 +405,132 @@ function draw(){
  else if(baseErr>=3&&chartErr>=3){ls.className='notice error';ls.textContent='ספקי האריחים לא נגישים כעת. הנתיב ונקודות הדיווח נשארים במיקומם המדויק על רשת הקואורדינטות; אפשר לבחור רקע אחר בתפריט.';}
  else{ls.className='notice';ls.textContent='טוען אריחים מהספקים. אין צורך בספריית מפות חיצונית או CDN להפעלת הנגן.';}
 }
+// Opt-in comparison with published CVFR vector centerlines. The reference is
+// imported as a local-only JSON; existing track/nav calculations are untouched.
+const CVFR_REF_KEY='flightDebrief.cvfrRoutes.v1';
+let publishedStatsCache=null;
+function publishedStatus(message){$('publishedCvfrStatus').textContent=message;}
+function publishedReady(){
+ const ready=FlightCVFRNetwork.routes.length>0;
+ $('showPublishedCvfr').disabled=!ready;
+ $('comparePublishedCvfr').disabled=!ready;
+ return ready;
+}
+function resetPublished(){
+ $('showPublishedCvfr').checked=false;
+ $('comparePublishedCvfr').checked=false;
+ publishedStatsCache=null;
+ publishedStatus(publishedReady()?
+  FlightCVFRNetwork.routes.length+' קטעי CVFR מוכנים · התחקור הרגיל פעיל.':
+  'שכבת הנתיבים אינה טעונה. טען את קובץ CVFR המומר.');
+ queueDraw();
+}
+function updatePublishedComparison(pos){
+ if(!$('comparePublishedCvfr').checked)return null;
+ if(!publishedReady()){publishedStatus('יש לטעון שכבת CVFR לפני השוואה.');return null;}
+ const context=window.navPublishedContextAtTime?.(at);
+ if(!context){publishedStatus('אין לג NavAid מזוהה עם מיקום GPS תקין ברגע זה.');return null;}
+ const pairs=FlightCVFRNetwork.matchedLegs(context.legs);
+ const missing=pairs.filter(p=>!p.route);
+ if(missing.length){
+  publishedStatus('אין תוואי CVFR תואם לכל הלג '+context.label+
+   ' · חסר: '+missing.map(p=>p.a+'–'+p.b).join(', ')+
+   '. ההשוואה לא מתבצעת כדי לא לבחור נתיב סמוך בטעות.');
+  return null;
+ }
+ const routes=pairs.map(p=>p.route);
+ const distance=FlightCVFRNetwork.nearestOnRoutes(pos,routes);
+ if(!distance){publishedStatus('אין נתוני גאומטריה להשוואת הלג.');return null;}
+ const key=[flightTitle,t0,t1,TRACK.length,context.fromTime,context.toTime,
+  ...routes.map(r=>r.id)].join('|');
+ if(!publishedStatsCache||publishedStatsCache.key!==key){
+  publishedStatsCache={key,stats:FlightCVFRNetwork.summarize(TRACK,routes,context.fromTime,context.toTime)};
+ }
+ const stats=publishedStatsCache.stats;
+ const fmtNm=v=>v.toFixed(2)+' NM';
+ publishedStatus(context.label+' · מרחק נוכחי מתוואי CVFR: '+fmtNm(distance.nm)+
+  (stats?' · חציון הקלטה: '+fmtNm(stats.medianNm)+
+   ' · אחוזון 95: '+fmtNm(stats.p95Nm)+' ('+stats.sampleCount+' דגימות)':'')+
+  (context.approximate?' · הלג זוהה לפי מיקום בלבד':'')+
+  ' · נתון תחקור בלבד, לא קביעה על חריגה.');
+ return {routes,nearest:distance};
+}
+function drawPublishedNetwork(comparison){
+ if(!$('showPublishedCvfr').checked||!FlightCVFRNetwork.routes.length)return;
+ const routes=FlightCVFRNetwork.routes;
+ ctx.save();
+ ctx.lineJoin='round';ctx.lineCap='round';
+ for(const r of routes){
+  const a=project(r.bounds.north,r.bounds.west),b=project(r.bounds.south,r.bounds.east);
+  if(Math.max(a.x,b.x)<-18||Math.min(a.x,b.x)>dispW+18||
+     Math.max(a.y,b.y)<-18||Math.min(a.y,b.y)>dispH+18)continue;
+  const selected=Boolean(comparison?.routes?.includes(r));
+  ctx.globalAlpha=selected?.95:.49;
+  ctx.lineWidth=selected?3.8:1.6;
+  ctx.strokeStyle=selected?'#ffe59c':r.military?'#bca5fa':'#5ee9db';
+  ctx.setLineDash(r.byRequest?[5,5]:[]);
+  ctx.beginPath();
+  for(const part of r.paths)part.forEach((p,i)=>{
+   const pt=project(p.lat,p.lon);
+   if(i===0)ctx.moveTo(pt.x,pt.y);else ctx.lineTo(pt.x,pt.y);
+  });
+  ctx.stroke();
+ }
+ ctx.restore();
+}
+function drawPublishedMarker(pos,comparison){
+ if(!comparison?.nearest?.near)return;
+ const a=project(pos.lat,pos.lon),b=project(comparison.nearest.near.lat,comparison.nearest.near.lon);
+ ctx.save();
+ ctx.lineWidth=1.5;ctx.strokeStyle='#ffdb86';ctx.setLineDash([4,4]);
+ ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+ ctx.setLineDash([]);ctx.beginPath();ctx.arc(b.x,b.y,4,0,Math.PI*2);
+ ctx.fillStyle='#ffdb86';ctx.fill();ctx.restore();
+}
+$('publishedCvfrLoad').onclick=()=>$('publishedCvfrFile').click();
+$('publishedCvfrFile').addEventListener('change',async e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ try{
+  if(file.size>1024*1024)throw Error('קובץ שכבת CVFR גדול מדי (מקסימום 1MB).');
+  const content=await file.text();
+  const data=JSON.parse(content);
+  FlightCVFRNetwork.install(data);
+  publishedStatsCache=null;publishedReady();
+  let stored=true;
+  try{localStorage.setItem(CVFR_REF_KEY,content);}catch{stored=false;}
+  $('showPublishedCvfr').checked=true;
+  $('comparePublishedCvfr').checked=false;
+  publishedStatus('נטענו '+FlightCVFRNetwork.routes.length+' קטעי CVFR. השכבה מוצגת בנפרד ממפת הרקע.'+
+   (stored?'':' שמירה מקומית לא זמינה; יהיה צורך לטעון שוב אחרי רענון.'));
+  queueDraw();
+ }catch(err){publishedStatus('שגיאה בטעינת שכבת CVFR: '+(err?.message||String(err)));}
+ finally{e.target.value='';}
+});
+$('showPublishedCvfr').addEventListener('change',()=>{
+ if(!$('showPublishedCvfr').checked)$('comparePublishedCvfr').checked=false;
+ if(!$('comparePublishedCvfr').checked)publishedStatus($('showPublishedCvfr').checked?
+  'נתיבי CVFR מוצגים · להערכת סטייה יש להפעיל השוואה ללג NavAid.':
+  'התחקור הרגיל פעיל. שכבת CVFR הניסיונית מוסתרת.');
+ publishedStatsCache=null;queueDraw();
+});
+$('comparePublishedCvfr').addEventListener('change',()=>{
+ if($('comparePublishedCvfr').checked)$('showPublishedCvfr').checked=true;
+ else publishedStatus('נתיבי CVFR מוצגים ללא השוואת סטייה.');
+ publishedStatsCache=null;queueDraw();
+});
+$('publishedCvfrReset').addEventListener('click',resetPublished);
+// Reference data is local and not included in exported personal flight bundles.
+try{
+ const saved=localStorage.getItem(CVFR_REF_KEY);
+ if(saved&&saved.length<1024*1024){
+  FlightCVFRNetwork.install(JSON.parse(saved));
+  publishedReady();
+  publishedStatus(FlightCVFRNetwork.routes.length+' קטעי CVFR מוכנים · הניסוי כבוי כברירת מחדל.');
+ }
+}catch{
+ publishedStatus('לא ניתן לטעון את שכבת CVFR המקומית. ניתן לייבא מחדש.');
+}
+
 function fitTrack(){let south=90,north=-90,west=180,east=-180;for(const p of TRACK){south=Math.min(south,p.lat);north=Math.max(north,p.lat);west=Math.min(west,p.lon);east=Math.max(east,p.lon);}fitBounds(south,west,north,east);}
 function fitBounds(south,west,north,east){
  const viewport=mapCanvasSize();
@@ -736,6 +866,7 @@ function parseGPXFile(text,filename){
  return normalizeRaw(raw,title||filename.replace(/\.gpx$/i,''),'GPX');
 }
 function applyFlight(data,displayName){
+ publishedStatsCache=null;
  activeFlightSource=data;
  window.replayAltitudeLabel=data.altitudeKind==='PALT'?'PALT (MyFlightbook)':'גובה GPS';
  const first=data.points[0],last=data.points.at(-1);
