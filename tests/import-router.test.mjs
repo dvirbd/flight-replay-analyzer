@@ -27,6 +27,14 @@ test('bundle drop stays separate from other imports',async()=>{
 test('two GPS recordings are rejected before changing current flight',async()=>{
  await assert.rejects(prepare([file('x.gpx',gpx),file('y.json',gps)]),/אחת/);
 });
+test('CVFR published route reference is detected through normal drag/drop but is kept separate from GPS',async()=>{
+ const cvfr=JSON.stringify({schema:'flight-cvfr-routes',version:1,crs:'EPSG:4326',
+  routes:[{a:'AFULA',b:'TAVOR',paths:[[[32.6,35.28],[32.7,35.42]]]}]});
+ const batch=await prepare([file('vector-routes.json',cvfr)]);
+ assert.equal(batch.cvfr.kind,'cvfr-routes');
+ assert.equal(batch.gps,null);
+ await assert.rejects(prepare([file('vector-routes.json',cvfr),file('record.gpx',gpx)]),/CVFR/);
+});
 test('invalid files show a useful error',()=>{
  assert.throws(()=>classify('bad.json','{broken'),/JSON/);
  assert.throws(()=>classify('bad.json','{"no": "track"}'),/לא זוהה/);

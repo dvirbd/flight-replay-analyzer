@@ -488,21 +488,23 @@ function drawPublishedMarker(pos,comparison){
  ctx.fillStyle='#ffdb86';ctx.fill();ctx.restore();
 }
 $('publishedCvfrLoad').onclick=()=>$('publishedCvfrFile').click();
+function installPublishedReference(content,data){
+ if(content.length>1024*1024)throw Error('קובץ שכבת CVFR גדול מדי (מקסימום 1MB).');
+ FlightCVFRNetwork.install(data||JSON.parse(content));
+ publishedStatsCache=null;publishedReady();
+ let stored=true;
+ try{localStorage.setItem(CVFR_REF_KEY,content);}catch{stored=false;}
+ $('showPublishedCvfr').checked=true;
+ $('comparePublishedCvfr').checked=false;
+ publishedStatus('נטענו '+FlightCVFRNetwork.routes.length+' קטעי CVFR. השכבה מוצגת בנפרד ממפת הרקע.'+
+  (stored?'':' שמירה מקומית לא זמינה; יהיה צורך לטעון שוב אחרי רענון.'));
+ queueDraw();
+}
 $('publishedCvfrFile').addEventListener('change',async e=>{
  const file=e.target.files?.[0];if(!file)return;
  try{
   if(file.size>1024*1024)throw Error('קובץ שכבת CVFR גדול מדי (מקסימום 1MB).');
-  const content=await file.text();
-  const data=JSON.parse(content);
-  FlightCVFRNetwork.install(data);
-  publishedStatsCache=null;publishedReady();
-  let stored=true;
-  try{localStorage.setItem(CVFR_REF_KEY,content);}catch{stored=false;}
-  $('showPublishedCvfr').checked=true;
-  $('comparePublishedCvfr').checked=false;
-  publishedStatus('נטענו '+FlightCVFRNetwork.routes.length+' קטעי CVFR. השכבה מוצגת בנפרד ממפת הרקע.'+
-   (stored?'':' שמירה מקומית לא זמינה; יהיה צורך לטעון שוב אחרי רענון.'));
-  queueDraw();
+  installPublishedReference(await file.text());
  }catch(err){publishedStatus('שגיאה בטעינת שכבת CVFR: '+(err?.message||String(err)));}
  finally{e.target.value='';}
 });
@@ -909,6 +911,11 @@ async function importFiles(files){
  $('importSummary').textContent='';
  try{
   const batch=await FlightImportRouter.prepare(files);
+  if(batch.cvfr){
+   installPublishedReference(batch.cvfr.text,batch.cvfr.data);
+   $('importSummary').textContent='נטענה שכבת CVFR וקטורית ניסיונית · תחקור הטיסה הקיים לא השתנה.';
+   return;
+  }
   if(batch.bundle){
    if(typeof window.workspaceImportBundle!=='function')throw Error('ספריית התחקירים עדיין אינה מוכנה.');
    await window.workspaceImportBundle(batch.bundle.data);

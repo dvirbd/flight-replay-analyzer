@@ -10,6 +10,11 @@
    return {kind:'gps-csv',text};
   let data;
   try{data=JSON.parse(text)}catch{throw Error('קובץ JSON אינו תקין או שאינו GPX.')}
+  if(data?.schema==='flight-cvfr-routes'){
+   if(data.version!==1||data.crs!=='EPSG:4326'||!Array.isArray(data.routes)||data.routes.length<1)
+    throw Error('קובץ נתיבי CVFR אינו תקין.');
+   return {kind:'cvfr-routes',data,text};
+  }
   if(data?.schema==='flight-debrief-bundle'){
    if(data.version!==1||!Array.isArray(data.flight?.points)||data.flight.points.length<2||
       !Array.isArray(data.plans?.plans)||data.plans.plans.length>12||
@@ -38,11 +43,12 @@
   }
   if(!items.length)throw Error('לא נבחרו קבצים.');
   const bundles=items.filter(x=>x.kind==='bundle'),gps=items.filter(x=>x.kind==='gpx'||x.kind==='gps-json'||x.kind==='gps-csv'),
-   plans=items.filter(x=>x.kind==='plan');
+   plans=items.filter(x=>x.kind==='plan'),cvfr=items.filter(x=>x.kind==='cvfr-routes');
   if(bundles.length&&(items.length!==1))throw Error('חבילת תחקיר יש לטעון לבדה — היא כבר כוללת GPS וניווטים.');
+  if(cvfr.length&&(items.length!==1))throw Error('יש לטעון את קובץ שכבת ה־CVFR לבדו.');
   if(gps.length>1)throw Error('אפשר לטעון הקלטת GPS אחת בכל פעם.');
   if(plans.length>12)throw Error('אפשר לטעון עד 12 תוכניות ניווט.');
-  return {bundle:bundles[0]||null,gps:gps[0]||null,plans};
+  return {bundle:bundles[0]||null,cvfr:cvfr[0]||null,gps:gps[0]||null,plans};
  }
  const api={classify,prepare};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
