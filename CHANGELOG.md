@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.8.1 — CVFR deviation calculation as optional source (2026-11-06)
+
+- Move published-CVFR file import, map visibility, comparison overlay and restore button to Settings.
+- Select normal NavAid straight-line XTE or the matching published CVFR centerline independently of map layer visibility.
+- Update the ordinary current-XTE readout, per-leg average/max and printable summaries without altering times, crossings or the original GPS recording. Missing published legs remain unavailable.
+- Add a compact live-leg row for current, mean and maximum deviation in km/NM, including an informational ±1 km reference range. Preserve a one-click return to legacy behavior.
+
+
 ## v1.8.0 — Experimental vector CVFR overlay and published-route comparison (2026-11-06)
 
 - Add a strictly opt-in route-reference layer using the 275 geometries extracted from the user-supplied CVFR2026 File Geodatabase (converted to a local browser-importable JSON).

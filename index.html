@@ -45,15 +45,6 @@
     <label class="check"><input id="showPlannedRoute" type="checkbox" checked>הצג נתיבים מתוכננים על המפה</label>
     <div class="muted small">חציית Abeam קובעת זמן מעבר; קרבה לנקודה מוצגת בנפרד. זיהוי לא ודאי ניתן לתיקון ידני.</div>
   </section>
-  <section class="panel publishedCvfrPanel" aria-label="השוואת נתיבי CVFR ניסיונית">
-    <h2>נתיבי CVFR מפורסמים · ניסיוני</h2>
-    <div class="row"><button id="publishedCvfrLoad" type="button">טען שכבת נתיבים (JSON)</button><button id="publishedCvfrReset" type="button">חזור לתחקור הרגיל</button></div>
-    <input type="file" id="publishedCvfrFile" accept=".json,application/json" hidden>
-    <label class="check"><input id="showPublishedCvfr" type="checkbox" disabled> הצג נתיבי CVFR וקטוריים על המפה</label>
-    <label class="check"><input id="comparePublishedCvfr" type="checkbox" disabled> השווה GPS לתוואי המתאים ללג NavAid</label>
-    <div id="publishedCvfrStatus" class="muted small" role="status" aria-live="polite">השכבה אינה טעונה. טען את קובץ הנתיבים המומר.</div>
-    <div class="muted small">תצוגת ייחוס בלבד · קווי נתיב אינם תחליף ל־AIP/NOTAM מעודכנים. השוואה אינה קביעה על חריגה מנהלים.</div>
-  </section>
   <section class="panel searchPanel">
     <h2>⌕ חיפוש נקודת ניווט</h2>
     <div class="row"><input id="search" type="text" class="flex" list="pointOptions" placeholder="למשל SEGEV / שגב" autocomplete="off" aria-label="חיפוש נקודת CVFR"><button id="find" type="button">מצא</button></div>
@@ -113,6 +104,23 @@
      <button id="settingsToggle" type="button" aria-expanded="false" aria-controls="settingsPanel">⚙ הגדרות</button>
      <div class="menuPanel" id="settingsPanel" hidden>
        <h3>הגדרות תצוגה</h3>
+  <section class="publishedCvfrPanel settingsCvfrSection" aria-label="השוואת נתיבי CVFR ניסיונית">
+    <h3>נתיבי CVFR מפורסמים · ניסיוני</h3>
+    <div class="row"><button id="publishedCvfrLoad" type="button">טען שכבת נתיבים (JSON)</button><button id="publishedCvfrReset" type="button">חזור לתחקור הרגיל</button></div>
+    <input type="file" id="publishedCvfrFile" accept=".json,application/json" hidden>
+    <label class="check"><input id="showPublishedCvfr" type="checkbox" disabled> הצג נתיבי CVFR וקטוריים על המפה</label>
+    <label class="check"><input id="comparePublishedCvfr" type="checkbox" disabled> הצג קו השוואה GPS–CVFR ומדדי הניסוי</label>
+    <label class="field"><span>שיטת חישוב סטייה (XTE) בתחקור הרגיל</span>
+      <select id="deviationMethod" disabled>
+        <option value="planned" selected>קו ישר בין נקודות NavAid (המקורי)</option>
+        <option value="published">תוואי CVFR המפורסם (ניסיוני)</option>
+      </select>
+    </label>
+    <div class="muted small">התצוגה וחישוב הסטייה נפרדים. אם אין תוואי תואם, יוצג ״—״ ולא ייבחר נתיב אחר.</div>
+    <div id="publishedCvfrStatus" class="muted small" role="status" aria-live="polite">השכבה אינה טעונה. טען את קובץ הנתיבים המומר.</div>
+    <div class="muted small">קילומטר מכל צד של קו המרכז מוצג כטווח ייחוס בלבד, בהתאם להגדרה שהזנת. לא קביעה על חריגה. תצוגת ייחוס בלבד · קווי נתיב אינם תחליף ל־AIP/NOTAM מעודכנים. השוואה אינה קביעה על חריגה מנהלים.</div>
+  </section>
+
        <label class="field"><span>איכות התרשים התעופתי</span><select id="chartQuality">
          <option value="ultra" selected>חדה במיוחד · מומלץ</option>
          <option value="balanced">חדה · פחות נתונים</option>
@@ -146,7 +154,13 @@
      <div class="navLiveMetric"><span>הפרש</span><b id="navLiveDelta" dir="ltr">—</b></div>
    </div>
  </div>
- <div class="replayIdentity"><strong>▶ נגן תחקור</strong><span class="muted" id="flightDate">הדגמת ניווט · LLHA–AFULA–GILAM</span></div>
+ <div class="replayIdentity">   <div class="navLiveDeviation" id="navDeviationStrip" aria-label="מדדי סטייה מהנתיב">
+      <span class="navDeviationSource" id="navDeviationSource">סטייה לפי קו NavAid</span>
+      <span class="navDeviationMetric"><small>סטייה נוכחית</small><b id="navDeviationNow">—</b></span>
+      <span class="navDeviationMetric"><small>סטייה ממוצעת בלג</small><b id="navDeviationAverage">—</b></span>
+      <span class="navDeviationMetric"><small>סטייה מרבית בלג</small><b id="navDeviationMax">—</b></span>
+    </div>
+<strong>▶ נגן תחקור</strong><span class="muted" id="flightDate">הדגמת ניווט · LLHA–AFULA–GILAM</span></div>
  <div class="replayProgress"><div class="row spread muted small"><span id="elapsed">—</span><span id="pointCount">—</span></div><div class="timelineShell"><input id="timeline" dir="ltr" aria-label="ציר זמן דחוס — הפסקות GPS מקוצרות" type="range" min="0" max="1000" value="0"><div id="timelineCuts" class="timelineCuts" aria-hidden="true"></div></div><span id="gapSummary" class="gapSummary" hidden></span></div>
  <div class="replayTransport"><button class="primary" id="play">▶ נגן</button><button id="restart" aria-label="התחל מחדש">↺</button><select id="speed" aria-label="מהירות ניגון"><option value="1">1×</option><option value="5">5×</option><option value="10">10×</option><option value="30">30×</option><option value="60" selected>60×</option><option value="120">120×</option></select><strong id="clock" dir="ltr">—</strong><span class="utcTag" aria-label="UTC">UTC</span><label class="check"><input id="follow" type="checkbox">עקוב</label></div>
 </footer>

@@ -1,4 +1,4 @@
-// Flight Replay Analyzer v1.8.0
+// Flight Replay Analyzer v1.8.1
 // Browser-only file processing. Map imagery is loaded from the selected external providers.
 // The bundled starter route is synthetic. Do not add private flight logs to the repository.
 
@@ -414,12 +414,16 @@ function publishedReady(){
  const ready=FlightCVFRNetwork.routes.length>0;
  $('showPublishedCvfr').disabled=!ready;
  $('comparePublishedCvfr').disabled=!ready;
+ $('deviationMethod').disabled=!ready;
  return ready;
 }
 function resetPublished(){
  $('showPublishedCvfr').checked=false;
  $('comparePublishedCvfr').checked=false;
+ $('deviationMethod').value='planned';
  publishedStatsCache=null;
+ window.navRecalculateDeviationMetrics?.();
+ window.workspaceNotifyChange?.();
  publishedStatus(publishedReady()?
   FlightCVFRNetwork.routes.length+' קטעי CVFR מוכנים · התחקור הרגיל פעיל.':
   'שכבת הנתיבים אינה טעונה. טען את קובץ CVFR המומר.');
@@ -447,9 +451,9 @@ function updatePublishedComparison(pos){
   publishedStatsCache={key,stats:FlightCVFRNetwork.summarize(TRACK,routes,context.fromTime,context.toTime)};
  }
  const stats=publishedStatsCache.stats;
- const fmtNm=v=>v.toFixed(2)+' NM';
+ const fmtNm=v=>v.toFixed(2)+' NM ('+(v*1.852).toFixed(2)+' ק״מ)';
  publishedStatus(context.label+' · מרחק נוכחי מתוואי CVFR: '+fmtNm(distance.nm)+
-  (stats?' · חציון הקלטה: '+fmtNm(stats.medianNm)+
+  (stats?' · ממוצע: '+fmtNm(stats.meanNm)+' · מרבי: '+fmtNm(stats.maxNm)+
    ' · אחוזון 95: '+fmtNm(stats.p95Nm)+' ('+stats.sampleCount+' דגימות)':'')+
   (context.approximate?' · הלג זוהה לפי מיקום בלבד':'')+
   ' · נתון תחקור בלבד, לא קביעה על חריגה.');
@@ -496,6 +500,8 @@ function installPublishedReference(content,data){
  try{localStorage.setItem(CVFR_REF_KEY,content);}catch{stored=false;}
  $('showPublishedCvfr').checked=true;
  $('comparePublishedCvfr').checked=false;
+ window.navRecalculateDeviationMetrics?.();
+ window.workspaceNotifyChange?.();
  publishedStatus('נטענו '+FlightCVFRNetwork.routes.length+' קטעי CVFR. השכבה מוצגת בנפרד ממפת הרקע.'+
   (stored?'':' שמירה מקומית לא זמינה; יהיה צורך לטעון שוב אחרי רענון.'));
  queueDraw();
@@ -514,12 +520,23 @@ $('showPublishedCvfr').addEventListener('change',()=>{
   'נתיבי CVFR מוצגים · להערכת סטייה יש להפעיל השוואה ללג NavAid.':
   'התחקור הרגיל פעיל. שכבת CVFR הניסיונית מוסתרת.');
  publishedStatsCache=null;queueDraw();
+ window.workspaceNotifyChange?.();
 });
 $('comparePublishedCvfr').addEventListener('change',()=>{
  if($('comparePublishedCvfr').checked)$('showPublishedCvfr').checked=true;
  else publishedStatus('נתיבי CVFR מוצגים ללא השוואת סטייה.');
  publishedStatsCache=null;queueDraw();
+ window.workspaceNotifyChange?.();
 });
+$('deviationMethod').addEventListener('change',()=>{
+ if($('deviationMethod').value==='published'&&!publishedReady())
+  $('deviationMethod').value='planned';
+ publishedStatsCache=null;
+ window.navRecalculateDeviationMetrics?.();
+ window.workspaceNotifyChange?.();
+ queueDraw();
+});
+window.replayDeviationMethod=()=>$('deviationMethod').value;
 $('publishedCvfrReset').addEventListener('click',resetPublished);
 // Reference data is local and not included in exported personal flight bundles.
 try{
@@ -962,6 +979,8 @@ window.replayRestoreSavedFlight=flight=>{if(!flight||!Array.isArray(flight.point
 window.replayGetDisplaySettings=()=>({basemap:sel.value,chart:chartSel.value,chartQuality:$('chartQuality').value,
  chartOpacity:$('chartOpacity').value,showPoints:$('showPoints').checked,showNames:$('showNames').checked,
  showWholeTrack:$('showWholeTrack').checked,showGpsGaps:$('showGpsGaps').checked,showPlannedRoute:$('showPlannedRoute').checked,
+ showPublishedCvfr:$('showPublishedCvfr').checked,comparePublishedCvfr:$('comparePublishedCvfr').checked,
+ deviationMethod:$('deviationMethod').value,
  follow:$('follow').checked,speed:$('speed').value,zoom,center:{...center},at});
 window.replayRestoreDisplaySettings=s=>{
  if(!s||typeof s!=='object')return;
@@ -974,6 +993,15 @@ window.replayRestoreDisplaySettings=s=>{
  if(Number.isFinite(Number(s.chartOpacity))){const v=clamp(Number(s.chartOpacity),0,100);opacity=v/100;$('chartOpacity').value=v;$('opacityValue').textContent=v+'%';}
  for(const id of ['showPoints','showNames','showWholeTrack','showGpsGaps','showPlannedRoute','follow'])if(typeof s[id]==='boolean')$(id).checked=s[id];
  follow=$('follow').checked;
+ if(publishedReady()){
+  if(typeof s.showPublishedCvfr==='boolean')$('showPublishedCvfr').checked=s.showPublishedCvfr;
+  if(typeof s.comparePublishedCvfr==='boolean')$('comparePublishedCvfr').checked=s.comparePublishedCvfr;
+  if(s.deviationMethod==='published'||s.deviationMethod==='planned')$('deviationMethod').value=s.deviationMethod;
+ }else{
+  $('showPublishedCvfr').checked=false;$('comparePublishedCvfr').checked=false;
+  $('deviationMethod').value='planned';
+ }
+ window.navRecalculateDeviationMetrics?.();
  if(['1','5','10','30','60','120'].includes(String(s.speed))){speed=Number(s.speed);$('speed').value=String(s.speed);}
  if(Number.isFinite(Number(s.zoom)))zoom=clamp(Number(s.zoom),3,19);
  if(s.center&&Number.isFinite(s.center.lat)&&Number.isFinite(s.center.lon)&&Math.abs(s.center.lat)<=85&&Math.abs(s.center.lon)<=180)center={lat:s.center.lat,lon:s.center.lon};

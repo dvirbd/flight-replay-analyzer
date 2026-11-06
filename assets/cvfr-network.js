@@ -56,7 +56,8 @@
   for(let i=0;i<samples.length;i+=stride){const d=nearestOnRoutes(samples[i],chosen);if(d)values.push(d.nm);}
   if(!values.length)return null;
   values.sort((a,b)=>a-b);
-  return {sampleCount:values.length,medianNm:values[Math.floor((values.length-1)*.5)],
+  return {sampleCount:values.length,meanNm:values.reduce((sum,n)=>sum+n,0)/values.length,
+   medianNm:values[Math.floor((values.length-1)*.5)],
    p95Nm:values[Math.floor((values.length-1)*.95)],maxNm:values.at(-1)};
  }
  const api={install,findByEndpoints,distanceToRoute,nearestOnRoutes,matchedLegs,summarize,

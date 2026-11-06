@@ -275,13 +275,49 @@ function replayNavigationContext(t){
  }
  return {kind:'timed',planIndex:index};
 }
-function windowStats(from,to,a,b){
+function publishedMode(){return window.replayDeviationMethod?.()==='published';}
+function matchingCvfrRoutes(plan,from,to){
+ if(!publishedMode())return null;
+ const routes=[];
+ for(let i=from;i<to;i++){
+  const route=FlightCVFRNetwork.findByEndpoints(plan.wps[i].name,plan.wps[i+1].name);
+  if(!route)return null;
+  routes.push(route);
+ }
+ return routes.length?routes:null;
+}
+function deviationAtPosition(pos,plan,from,to){
+ if(!publishedMode())return legErrorNM(pos,plan.wps[from],plan.wps[to]);
+ const routes=matchingCvfrRoutes(plan,from,to);
+ if(!routes)return null;
+ const result=FlightCVFRNetwork.nearestOnRoutes({lat:pos.lat,lon:pos.lng??pos.lon},routes);
+ return result?.nm??null;
+}
+function fmtDeviation(nm){
+ return Number.isFinite(nm)?(nm*1.852).toFixed(2)+' ק״מ · '+fmt(nm)+' NM':'—';
+}
+function windowStats(from,to,a,b,waypoints=null){
  if(!Number.isFinite(from)||!Number.isFinite(to)||to<=from)return null;
  if(crossesRecordingGap(from,to))return null;
- const vals=[],alt=[],distances=[];
+ const published=publishedMode();
+ const legs=waypoints||[a,b],routes=[];
+ if(published){
+  for(let i=0;i<legs.length-1;i++){
+   const route=FlightCVFRNetwork.findByEndpoints(legs[i].name,legs[i+1].name);
+   if(!route)return null;
+   routes.push(route);
+  }
+ }
+ const alt=[],distances=[];
  const head=localState(from),tail=localState(to);
  const states=[head,...TRACK.filter(p=>p.t>from&&p.t<to&&!p.segmentStart).map(p=>({lat:p.lat,lng:p.lon,alt:p.alt,t:p.t})),tail];
- for(const p of states){if(Number.isFinite(p.alt))alt.push(p.alt*FT);distances.push(legErrorNM(p,a,b));}
+ for(const p of states){
+  if(Number.isFinite(p.alt))alt.push(p.alt*FT);
+  const distance=published?
+   FlightCVFRNetwork.nearestOnRoutes({lat:p.lat,lon:p.lng??p.lon},routes)?.nm:
+   legErrorNM(p,a,b);
+  if(Number.isFinite(distance))distances.push(distance);
+ }
  if(!distances.length)return null;
  alt.sort((x,y)=>x-y);
  return {xteAvg:distances.reduce((a,b)=>a+b,0)/distances.length,xteMax:Math.max(...distances),altMedian:alt.length?alt[Math.floor(alt.length/2)]:null,
@@ -491,7 +527,7 @@ function renderDrawer(){
     ${r.merged?`<p class="navMerged">קטע משולב מ־${htmlesc(r.merged.from)}: ${fmtDuration(r.merged.actual)} בפועל מול ${fmtDuration(r.merged.planned)} בתכנון (${r.merged.planned!==null?signedTime(r.merged.actual-r.merged.planned):'—'})</p>`:''}
     <div class="navDetailGrid">
      <div><span>דקירה</span><b>${dist}</b></div><div><span>לג מתוכנן</span><b>${fmt(r.dist)} NM</b></div>
-     <div><span>XTE ממוצע / מרבי</span><b>${alt?fmt(alt.xteAvg)+' / '+fmt(alt.xteMax):'—'} NM</b></div>
+     <div><span>XTE ממוצע / מרבי · ${publishedMode()?'CVFR מפורסם':'קו NavAid'}</span><b>${alt?fmtDeviation(alt.xteAvg)+' / '+fmtDeviation(alt.xteMax):'—'}</b></div>
      <div><span>גובה לג מתוכנן</span><b>${r.altTarget??'—'} ft</b></div>
      <div><span>${window.replayAltitudeLabel||'גובה GPS'} חציוני</span><b>${alt?.altMedian!==null&&alt?Math.round(alt.altMedian):'—'} ft</b></div>
      <div><span>${window.replayAltitudeLabel||'גובה GPS'} במעבר</span><b>${r.actualAlt!==null?Math.round(r.actualAlt):'—'} ft</b></div>
@@ -518,6 +554,16 @@ function updateLiveStrip(data){
  put('navLivePlanned',fmtDuration(data.planned??null));
  put('navLiveActual',fmtDuration(data.actual??null));
  put('navLiveDelta',signedTime(data.delta??null));
+ put('navDeviationNow',fmtDeviation(data.deviation));
+ put('navDeviationAverage',fmtDeviation(data.stats?.xteAvg));
+ put('navDeviationMax',fmtDeviation(data.stats?.xteMax));
+ const published=publishedMode();
+ const exceeds=published&&Number.isFinite(data.deviation)&&data.deviation*1.852>1;
+ $nav('navDeviationNow').className=exceeds?'navDeviationOver':'';
+ put('navDeviationSource',published?
+  (data.noRoute?'CVFR מפורסם · אין תוואי תואם ללג':
+   'CVFR מפורסם · ייחוס ±1 ק״מ מהמרכז (לבדיקה בלבד)'):
+  'קו ישר לפי NavAid · תחקור מקורי');
  $nav('navLiveDelta').className=data.delta===null||!Number.isFinite(data.delta)?'':data.delta>0?'navLate':data.delta<0?'navEarly':'navOnTime';
 }
 function planIndexForTime(t){
@@ -605,10 +651,13 @@ function updateCurrent(){
  const label=p.wps[from.i].name+' → '+p.wps[to.i].name;
  const finalLeg=t>=p.end;
  const description=gapInLeg?'GPS חסר במהלך הלג · זמן לא ניתן למדידה':combined?'קטע משולב · נקודות ביניים ללא מעבר מזוהה':finalLeg?'לג אחרון · הסתיים':'זמן הלג המלא, לפי מעברי הנקודות';
- updateLiveStrip({plan:planLabel,leg:label,note:description,planned,actual,delta});
  const pos=currentState(t),alt=Number.isFinite(pos.alt)?Math.round(pos.alt*FT):null;
- const deviation=legErrorNM(pos,p.wps[from.i],p.wps[to.i]);
- box.textContent=`${label}${combined?' (קטע משולב)':''} · סטייה מהנתיב ${fmt(deviation)} NM · ${window.replayAltitudeLabel||'גובה GPS'} ${alt??'—'} ft / מתוכנן ${p.legs[from.i]?.alt??'—'} ft`;
+ const deviation=deviationAtPosition(pos,p,from.i,to.i);
+ const stats=combined?windowStats(from.t,to.t,p.wps[from.i],p.wps[to.i],
+  p.wps.slice(from.i,to.i+1)):row?.samples??null;
+ updateLiveStrip({plan:planLabel,leg:label,note:description,planned,actual,delta,
+  deviation,stats,noRoute:publishedMode()&&!matchingCvfrRoutes(p,from.i,to.i)});
+ box.textContent=`${label}${combined?' (קטע משולב)':''} · סטייה מהנתיב ${fmtDeviation(deviation)} · ${window.replayAltitudeLabel||'גובה GPS'} ${alt??'—'} ft / מתוכנן ${p.legs[from.i]?.alt??'—'} ft`;
 }
 // Called on every timeline seek or playback tick from the shared replay player.
 // Expose only the current, identified NavAid leg(s) to the optional
@@ -635,6 +684,13 @@ window.navPublishedContextAtTime=t=>{
   approximate:state.kind==='spatial'};
 };
 window.navOnReplayTimeChange=t=>{autoSelectPlanAtTime(t);updateCurrent();refreshEditClock();};
+// Recalculate only deviation/altitude summaries from the existing passage times.
+// Switching source never changes manual edits, crossings, leg times or plans.
+window.navRecalculateDeviationMetrics=()=>{
+ for(const p of plans)computeMetrics(p,planPrefix(p));
+ if(!$nav('navDrawer').hidden)renderDrawer();
+ updateCurrent();queueDraw();
+};
 
 function navDrawOverlay(){
  if(!$nav('showPlannedRoute').checked||!plans.length)return;
