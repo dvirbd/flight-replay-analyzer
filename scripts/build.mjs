@@ -10,6 +10,7 @@ const siteFiles = [
   'assets/gps-clean.js',
   'assets/stable-heading.js',
   'assets/map-fit.js',
+  'assets/cvfr-network.js',
   'assets/myflightbook-csv.js',
   'assets/import-router.js',
   'assets/app.js',

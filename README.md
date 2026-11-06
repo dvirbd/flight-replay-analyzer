@@ -6,6 +6,8 @@ A **browser-only** aviation GPS replay and navigation-debrief application for Na
 
 ## Features
 
+- **Experimental published-CVFR vector routes:** import a locally converted CVFR2026 vector reference JSON, draw genuine route centerlines (independent of the existing CVFR raster map), and compare recorded positions with the matching current NavAid leg. Both switches default **off**; **חזור לתחקור הרגיל** instantly restores existing map and leg calculations. The reference remains local to the browser and is never uploaded.
+
 - **Precise fit-to-route:** the fit button uses the full projected GPS track bounds and the actual canvas viewport, with slight mobile-safe margins around the aircraft and map controls, and without the former arbitrary 1px geographic minimum.
 
 - **Stationary aircraft icon:** deterministic course display based on sustained movement, avoiding random turning during GPS position jitter at holding points, taxi stops and parking.

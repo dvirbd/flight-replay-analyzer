@@ -45,6 +45,15 @@
     <label class="check"><input id="showPlannedRoute" type="checkbox" checked>הצג נתיבים מתוכננים על המפה</label>
     <div class="muted small">חציית Abeam קובעת זמן מעבר; קרבה לנקודה מוצגת בנפרד. זיהוי לא ודאי ניתן לתיקון ידני.</div>
   </section>
+  <section class="panel publishedCvfrPanel" aria-label="השוואת נתיבי CVFR ניסיונית">
+    <h2>נתיבי CVFR מפורסמים · ניסיוני</h2>
+    <div class="row"><button id="publishedCvfrLoad" type="button">טען שכבת נתיבים (JSON)</button><button id="publishedCvfrReset" type="button">חזור לתחקור הרגיל</button></div>
+    <input type="file" id="publishedCvfrFile" accept=".json,application/json" hidden>
+    <label class="check"><input id="showPublishedCvfr" type="checkbox" disabled> הצג נתיבי CVFR וקטוריים על המפה</label>
+    <label class="check"><input id="comparePublishedCvfr" type="checkbox" disabled> השווה GPS לתוואי המתאים ללג NavAid</label>
+    <div id="publishedCvfrStatus" class="muted small" role="status" aria-live="polite">השכבה אינה טעונה. טען את קובץ הנתיבים המומר.</div>
+    <div class="muted small">תצוגת ייחוס בלבד · קווי נתיב אינם תחליף ל־AIP/NOTAM מעודכנים. השוואה אינה קביעה על חריגה מנהלים.</div>
+  </section>
   <section class="panel searchPanel">
     <h2>⌕ חיפוש נקודת ניווט</h2>
     <div class="row"><input id="search" type="text" class="flex" list="pointOptions" placeholder="למשל SEGEV / שגב" autocomplete="off" aria-label="חיפוש נקודת CVFR"><button id="find" type="button">מצא</button></div>
@@ -146,6 +155,7 @@
 <script src="assets/gps-clean.js" defer></script>
 <script src="assets/stable-heading.js" defer></script>
 <script src="assets/map-fit.js" defer></script>
+<script src="assets/cvfr-network.js" defer></script>
 <script src="assets/myflightbook-csv.js" defer></script>
 <script src="assets/import-router.js" defer></script>
 <script src="assets/app.js" defer></script>

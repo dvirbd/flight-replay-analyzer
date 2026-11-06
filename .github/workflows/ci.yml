@@ -16,6 +16,7 @@ jobs:
           node --check assets/gps-clean.js
           node --check assets/stable-heading.js
           node --check assets/map-fit.js
+          node --check assets/cvfr-network.js
           node --check assets/myflightbook-csv.js
           node --check assets/import-router.js
           node --check assets/storage.js

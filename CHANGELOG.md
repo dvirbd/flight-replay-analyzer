@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.8.0 — Experimental vector CVFR overlay and published-route comparison (2026-11-06)
+
+- Add a strictly opt-in route-reference layer using the 275 geometries extracted from the user-supplied CVFR2026 File Geodatabase (converted to a local browser-importable JSON).
+- Compare the current recorded GPS position to the matching published polyline for the identified active NavAid leg, rather than the closest unrelated route; show current distance and observed-sample summaries.
+- Keep the original NavAid straight-line calculations, CVFR raster tiles, PDF output and GPS track unchanged. A dedicated reset button immediately disables the experiment.
+- Keep the reference file on the user's device using localStorage where permitted. Display caution about current AIP/NOTAM; this tool is for post-flight review, not legal/operational determinations.
+
+
 ## v1.7.3 — Accurate route fitting on narrow mobile maps (2026-11-02)
 
 - Compute map-fit zoom from the full Web Mercator track bounds at the real canvas width/height; remove the old artificial 1px projected extent.

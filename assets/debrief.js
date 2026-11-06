@@ -611,6 +611,29 @@ function updateCurrent(){
  box.textContent=`${label}${combined?' (קטע משולב)':''} · סטייה מהנתיב ${fmt(deviation)} NM · ${window.replayAltitudeLabel||'גובה GPS'} ${alt??'—'} ft / מתוכנן ${p.legs[from.i]?.alt??'—'} ft`;
 }
 // Called on every timeline seek or playback tick from the shared replay player.
+// Expose only the current, identified NavAid leg(s) to the optional
+// published-CVFR comparison. Missing GPS or ambiguous plan boundaries return null.
+window.navPublishedContextAtTime=t=>{
+ const state=replayNavigationContext(t);
+ if(state.kind==='gap'||state.kind==='unresolved'||state.planIndex<0)return null;
+ const p=plans[state.planIndex];if(!p)return null;
+ let from,to,fromTime=null,toTime=null;
+ if(state.kind==='spatial'){from=state.from;to=state.to;}
+ else{
+  const visits=p.events.map((e,i)=>({i,t:e.t})).filter(e=>
+   e.i>=p.startIdx&&e.i<=p.endIdx&&Number.isFinite(e.t));
+  let position=visits.findIndex((e,j)=>j<visits.length-1&&t>=e.t&&t<visits[j+1].t);
+  if(position<0&&visits.length>=2&&t>=visits.at(-1).t)position=visits.length-2;
+  if(position<0)return null;
+  from=visits[position].i;to=visits[position+1].i;
+  fromTime=visits[position].t;toTime=visits[position+1].t;
+ }
+ if(!Number.isInteger(from)||!Number.isInteger(to)||from>=to)return null;
+ const legs=[];
+ for(let i=from;i<to;i++)legs.push({a:p.wps[i].name,b:p.wps[i+1].name});
+ return {label:p.wps[from].name+' → '+p.wps[to].name,legs,fromTime,toTime,
+  approximate:state.kind==='spatial'};
+};
 window.navOnReplayTimeChange=t=>{autoSelectPlanAtTime(t);updateCurrent();refreshEditClock();};
 
 function navDrawOverlay(){
