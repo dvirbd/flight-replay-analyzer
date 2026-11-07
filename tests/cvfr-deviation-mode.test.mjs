@@ -24,15 +24,17 @@ test('published centerline summary includes exact sample mean and max in NM',()=
  assert.ok(Math.abs(stats.maxNm-Math.max(...distances))<1e-9);
  assert.equal(network.findByEndpoints('AAA','CCC'),null);
 });
-test('source selector and local CVFR import are within Settings, not the side panel',()=>{
+test('GIS settings are minimal opt-out checkboxes with a shared built-in dataset',()=>{
  const settings=html.indexOf('id="settingsPanel"');
  const cvfr=html.indexOf('class="publishedCvfrPanel settingsCvfrSection"');
  const end=html.indexOf('id="loadDemo"');
  assert.ok(settings>=0&&cvfr>settings&&cvfr<end);
- assert.match(html,/id="deviationMethod"/);
- assert.match(html,/value="planned" selected/);
- assert.match(html,/value="published"/);
- assert.match(app,/deviationMethod:\$\('deviationMethod'\)\.value/);
+ assert.match(html,/<input id="deviationMethod" type="checkbox" checked>/);
+ assert.doesNotMatch(html,/<select id="deviationMethod"/);
+ assert.doesNotMatch(html,/id="publishedCvfrLoad"/);
+ assert.match(app,/gisSettingsVersion:2/);
+ assert.match(app,/deviationMethod:\$\('deviationMethod'\)\.checked\?'published':'planned'/);
+ assert.match(app,/void loadBundledCVFR\(\)/);
  assert.match(app,/window\.navRecalculateDeviationMetrics\?\.\(\)/);
 });
 test('bottom deviation strip is sibling to time metrics inside navigation strip',()=>{
@@ -46,9 +48,10 @@ test('bottom deviation strip is sibling to time metrics inside navigation strip'
   assert.match(x,new RegExp('id="'+name+'"'));
  assert.match(css,/\.navLiveDeviation\{\s*grid-column:2;grid-row:2/);
 });
-test('missing published route has no accidental straight-line fallback and does not blank the altitude statistics',()=>{
+test('missing GIS route preserves straight-line deviation and altitude but no red threshold highlight',()=>{
  assert.match(nav,/if\(!route\)\{hasMatchedRoute=false;break;\}/);
- assert.match(nav,/xteAvg:distances\.length\?/);
+ assert.match(nav,/if\(!routes\)return legErrorNM\(pos,plan\.wps\[from\],plan\.wps\[to\]\)/);
+ assert.match(nav,/const exceeds=published&&!data\.noRoute/);
  assert.match(nav,/altMedian:alt\.length/);
  assert.match(nav,/noRoute:publishedMode\(\)&&!matchingCvfrRoutes/);
  assert.match(report,/window\.replayDeviationMethod/);

@@ -41,15 +41,16 @@ test('legacy source is unaffected and published source uses the real curved poly
  assert.deepEqual(points,[point(0,32,35),point(500,32,35.05),point(1000,32.04,35.08)]);
  assert.deepEqual(wps,[{name:'AAA',lat:32,lng:35},{name:'BBB',lat:32.04,lng:35.08}]);
 });
-test('published source does not silently fall back to old XTE for a missing route',()=>{
+test('published source uses a labeled planned-line fallback for an unmatched route',()=>{
  network.install(data);
  const p=[{name:'AAA',lat:32,lng:35},{name:'ZZZ',lat:32.04,lng:35.08}];
  const pub=build('published');
  assert.equal(pub.matchingCvfrRoutes({wps:p},0,1),null);
- assert.equal(pub.deviationAtPosition(points[1],{wps:p},0,1),null);
+ assert.equal(pub.deviationAtPosition(points[1],{wps:p},0,1),0.75);
  const stats=pub.windowStats(0,1000,...p);
- assert.equal(stats.xteAvg,null);
- assert.equal(stats.xteMax,null);
+ assert.equal(stats.xteAvg,0.75);
+ assert.equal(stats.xteMax,0.75);
+ assert.equal(stats.xteSource,'planned');
  assert.equal(stats.altMedian,100*3.280839895);
 });
 test('a GPS recording gap never creates imaginary XTE metrics',()=>{
@@ -63,7 +64,7 @@ test('combined segments require every waypoint pair in the network',()=>{
  const routeList=[{name:'AAA'},{name:'BBB'},{name:'CCC'}];
  const pub=build('published');
  assert.equal(pub.matchingCvfrRoutes({wps:routeList},0,2),null);
- assert.equal(pub.windowStats(0,1000,routeList[0],routeList[2],routeList).xteAvg,null);
+ assert.equal(pub.windowStats(0,1000,routeList[0],routeList[2],routeList).xteAvg,0.75);
 });
 test('km and NM display of current leg XTE uses the same geometry and conversion',()=>{
  network.install(data);

@@ -36,17 +36,16 @@ test('sampling summary does not synthesize points during a GPS outage',()=>{
  assert.ok(result.medianNm<.001);
  assert.equal(network.summarize(pts,[],0,200500),null);
 });
-test('published comparison is opt-in and selection switches regular XTE without modifying waypoint times',()=>{
+test('bundled GIS and its overlay are on by default with independent opt-out controls',()=>{
  const app=readFileSync(new URL('../assets/app.js',import.meta.url),'utf8');
  const nav=readFileSync(new URL('../assets/debrief.js',import.meta.url),'utf8');
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  assert.match(app,/function updatePublishedComparison/);
  assert.match(nav,/window\.navPublishedContextAtTime=/);
- assert.match(app,/if\(!\$\('comparePublishedCvfr'\)\.checked\)return null/);
- assert.match(html,/<input id="showPublishedCvfr" type="checkbox" disabled>/);
- assert.match(html,/<input id="comparePublishedCvfr" type="checkbox" disabled>/);
- assert.match(html,/id="publishedCvfrReset"/);
- assert.match(html,/id="deviationMethod"/);
+ assert.match(app,/if\(!\$\('comparePublishedCvfr'\)\.checked\|\|!FlightCVFRNetwork\.routes\.length\)return null/);
+ for(const id of ['showPublishedCvfr','comparePublishedCvfr','deviationMethod'])
+  assert.match(html,new RegExp('id="'+id+'" type="checkbox" checked'));
+ assert.doesNotMatch(html,/id="publishedCvfrReset"/);
  assert.match(app,/window\.replayDeviationMethod=/);
  assert.match(nav,/function deviationAtPosition/);
  assert.match(nav,/window\.navRecalculateDeviationMetrics=/);

@@ -87,14 +87,17 @@ test('spatially recovered leg shows live XTE without inventing full-leg stats',(
  assert.equal(h.get('navDeviationAverage'),'—');
  assert.equal(h.get('navDeviationMax'),'—');
 });
-test('missing published segment is not silently replaced by straight-line deviation',()=>{
+test('missing published segment keeps straight-line XTE, without a red GIS corridor warning',()=>{
  const h=makeHarness();
  h.state.plan.wps[1].name='UNMAPPED';
+ h.state.track[1].lat=31.95; // Clearly >1 km from the planned straight line
+ h.state.mode='planned';h.updateCurrent();
+ const legacy=['navDeviationNow','navDeviationAverage','navDeviationMax'].map(h.get);
+ assert.ok(parseFloat(legacy[0])>1);
  h.state.mode='published';h.updateCurrent();
- assert.equal(h.get('navDeviationNow'),'—');
- assert.equal(h.get('navDeviationAverage'),'—');
- assert.equal(h.get('navDeviationMax'),'—');
- assert.match(h.get('navDeviationSource'),/אין תוואי תואם/);
+ assert.deepEqual(['navDeviationNow','navDeviationAverage','navDeviationMax'].map(h.get),legacy);
+ assert.match(h.get('navDeviationSource'),/אין נתיב CVFR מפורסם/);
+ assert.equal(h.dom.get('navDeviationNow').className,'');
 });
 test('three XTE cards use the same grid and card classes as the three time cards',()=>{
  const x=html.slice(html.indexOf('class="navLiveStrip"'),html.indexOf('class="replayIdentity"'));
