@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.9.0 — GPS-based navigation suggestions
+
+- Added editable reporting-point suggestions from GPS, with editable planned groundspeed (default 90 kt), without a NavAid file.
+- Recovered all directional altitude fields and source notes for 275 GIS routes from the original geodatabase.
+- Generated plans use GIS geometry distances where available, flag direct fallback legs, and support the existing debrief and local bundles.
+- Keep GPS gap notices within automatic calculation; repeated creation replaces current plans, and directional GIS altitude is filled when unambiguous; multiple numeric heights are inferred from the recorded leg median and labelled accordingly; missing evidence and outdated references stay unknown.
+- Split suggestions at observed airport stops, retain airport endpoints and time windows, and allow editing one navigation per line; high airport overflights do not split plans.
+- Expose long GPS outages with precise duration/UTC bounds; separate partial route proposals across outages without inferring a landing. Retain partial-section notices in bundles and PDF.
+- Preserve repeated point visits; avoid inferring passages across missing GPS; require review before creating a plan.
+
+
 ## v1.8.3 — Bundled CVFR GIS with safe XTE fallback (2026-11-07)
 
 - Ship the 275 official-reference centerlines from the user-provided CVFR2026 GIS file with every Cloudflare deployment. The public site loads the data once, with no user-provided JSON required.

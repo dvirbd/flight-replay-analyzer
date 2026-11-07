@@ -11,3 +11,7 @@ Thumbs.db
 node_modules/
 dist/
 *.log
+
+# Local GIS inspection dependencies and extracted source
+.local-gis-deps/
+.local-cvfr-source/

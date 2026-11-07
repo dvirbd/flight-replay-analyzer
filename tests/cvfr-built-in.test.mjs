@@ -18,7 +18,7 @@ test('Cloudflare bundle contains the real shared CVFR2026 geometry (not a mock o
  assert.ok(network.findByEndpoints('AFULA','TAVOR'));
  assert.equal(network.findByEndpoints('TAVOR','ZALMN'),null);
  assert.match(build,/'assets\/cvfr2026-routes\.json'/);
- assert.match(app,/const GIS_REF_URL='assets\/cvfr2026-routes\.json'/);
+ assert.match(app,/const GIS_REF_URL='assets\/cvfr2026-routes\.json\?v=2'/);
  assert.match(app,/fetch\(GIS_REF_URL,\{cache:'force-cache'\}\)/);
 });
 test('all three GIS options are checked by default, without a JSON-upload requirement',()=>{

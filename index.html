@@ -35,6 +35,19 @@
   <section class="panel navPanel" id="navPanel">
     <div class="row spread"><h2>🧭 תחקור ניווט מתוכנן</h2><button id="addNavPlans" class="navImportBtn" type="button">＋ הוסף תוכניות</button></div>
     <input id="navPlanFiles" type="file" multiple accept=".json,application/json" hidden>
+    <details class="autoNav" id="autoNavPanel">
+      <summary>חשב נתיב אוטומטי מה־GPS</summary>
+      <div id="autoNavGapNotice" class="autoNavGapNotice small" role="status" aria-live="polite" hidden></div>
+      <p class="muted small">זיהוי נקודות לפי ההקלטה, בלי קובץ NavAid. ההצעה מבוססת על הביצוע — יש לבדוק שהיא תואמת לתכנון שלך.</p>
+      <button id="autoNavSuggest" type="button">זהה נקודות מההקלטה</button>
+      <label for="autoNavRoute">רצף נקודות לבדיקה ועריכה — כל ניווט בשורה נפרדת</label>
+      <textarea id="autoNavRoute" rows="5" dir="ltr" placeholder="LLHZ BAZRA DEROR LLHA&#10;LLHA GALIM AMNON LLIB"></textarea>
+      <label for="autoNavSpeed">מהירות קרקע מתוכננת (קשר)</label>
+      <input id="autoNavSpeed" type="number" min="20" max="600" step="1" value="90" inputmode="decimal">
+      <p class="muted small">המהירות תחול על כל הלגים בכל הניווטים. עצירה או גישה מזוהה לשדה מפצלות את ההצעה; חליפה גבוהה אינה מפצלת. מרחק מתוכנן לפי תוואי GIS כשקיים, ואחרת קו ישר. המהירות אינה נלקחת מהביצוע. גובה ייחוס נלקח מה־GIS לפי כיוון הטיסה כשקיים ערך חד־משמעי. כשיש כמה גבהים לכיוון זה, נבחר הקרוב לחציון הגובה שהוקלט בלג ומסומן כמשוער; ללא מידע מספיק הגובה נשאר חסר.</p>
+      <button id="autoNavCreate" class="primary" type="button">צור והחלף תוכניות לתחקור</button>
+      <div id="autoNavStatus" class="muted small" role="status" aria-live="polite"></div>
+    </details>
     <div id="navMessage" class="muted small">אפשר לטעון כמה תוכניות NavAid לאותה הקלטת GPS. שתי תוכניות תואמות למסלול הסינתטי נטענות אוטומטית.</div>
     <div class="row" style="margin-top:10px"><select id="navPlanSelect" aria-label="בחירת תוכנית ניווט"><option value="0">בחר תוכנית</option></select><button id="removeNavPlan" type="button" title="הסר את התוכנית הנבחרת">✕</button></div>
     <div id="navSummary" class="navSummary"></div>
@@ -161,6 +174,7 @@
 <script src="assets/stable-heading.js" defer></script>
 <script src="assets/map-fit.js" defer></script>
 <script src="assets/cvfr-network.js" defer></script>
+<script src="assets/auto-nav.js" defer></script>
 <script src="assets/myflightbook-csv.js" defer></script>
 <script src="assets/import-router.js" defer></script>
 <script src="assets/app.js" defer></script>

@@ -1,4 +1,4 @@
-// Flight Replay Analyzer v1.8.3
+// Flight Replay Analyzer v1.9.0
 // Browser-only file processing. Map imagery is loaded from the selected external providers.
 // The bundled starter route is synthetic. Do not add private flight logs to the repository.
 
@@ -407,7 +407,7 @@ function draw(){
 }
 // Bundled CVFR centerlines shared by all users. The vector layer,
 // comparison marker and lateral deviation calculations are independent.
-const GIS_REF_URL='assets/cvfr2026-routes.json';
+const GIS_REF_URL='assets/cvfr2026-routes.json?v=2';
 let publishedStatsCache=null,userImportedCvfrReference=false;
 function publishedStatus(message){$('publishedCvfrStatus').textContent=message;}
 function publishedReady(){

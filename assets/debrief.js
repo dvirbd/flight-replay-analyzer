@@ -48,8 +48,9 @@ function navPlanFromJSON(raw,name){
  });
  const legs=raw.legs.map((l,i)=>{
   const speed=finite(l.flightSpeed),alt=finite(l.inboundAltitude);
-  const dist=hav(wps[i].lat,wps[i].lng,wps[i+1].lat,wps[i+1].lng)/NMI;
-  return {speed,alt,dist,plannedMs:speed>0?dist/speed*3600000:null};
+  const measured=finite(l.distanceNm);
+  const dist=raw.origin==='gps-auto'&&measured>0?measured:hav(wps[i].lat,wps[i].lng,wps[i+1].lat,wps[i+1].lng)/NMI;
+  return {speed,alt,dist,altitudeReference:l.altitudeReference||null,plannedMs:speed>0?dist/speed*3600000:null};
  });
  const stem=String(name||`${wps[0].name} → ${wps.at(-1).name}`).replace(/\.json$/i,'');
  const startIdx=isListedAerodrome(wps[0])?1:0;
@@ -153,6 +154,10 @@ function sharedBoundaryCandidates(plan,i,previousEnd){
   distNm:hav(pos.lat,pos.lon,wp.lat,wp.lng)/NMI,status:'shared',score:0}];
 }
 function autoMatch(plan,minTime,previousPlan){
+ const timeWindow=plan.sourceData?.origin==='gps-auto'?plan.sourceData.autoWindow:null;
+ const bounded=timeWindow&&Number.isFinite(timeWindow.start)&&Number.isFinite(timeWindow.end)&&timeWindow.end>=timeWindow.start;
+ if(bounded)minTime=Math.max(minTime,timeWindow.start);
+ const matchEnd=bounded?timeWindow.end:Infinity;
  const n=plan.wps.length, prefix=planPrefix(plan);
  const includedLegs=plan.legs.slice(plan.startIdx,plan.endIdx);
  plan.plannedValid=includedLegs.every(l=>l.plannedMs!==null);
@@ -192,6 +197,7 @@ function autoMatch(plan,minTime,previousPlan){
   if(memo.has(key))return memo.get(key);
   let best={cost:Infinity,choices:[]};
   for(const c of rows[i]){
+    if(c.t!==null&&!c.override&&c.t>matchEnd)continue;
     if(c.t!==null && (c.t<minTime-5000 || (lastT!==null && c.t<=lastT+1)))continue;
     // Skipping the first/last is expensive but possible when the recording has no crossing.
     let cost=i<plan.startIdx||i>plan.endIdx?0:c.t===null?(i===plan.startIdx||i===plan.endIdx?13:3.8):c.score;
@@ -333,6 +339,7 @@ function windowStats(from,to,a,b,waypoints=null){
  return {xteAvg:distances.length?distances.reduce((a,b)=>a+b,0)/distances.length:null,
   xteMax:distances.length?Math.max(...distances):null,
   xteSource:published&&hasMatchedRoute?'published':'planned',
+  altSampleCount:alt.length,
   altMedian:alt.length?alt[Math.floor(alt.length/2)]:null,
   altMin:alt.length?alt[0]:null,altMax:alt.length?alt.at(-1):null};
 }
@@ -354,9 +361,14 @@ function computeMetrics(plan,prefix){
    actual:thisT-plan.events[prior].t
   }:null;
   const samples=timedLeg&&actualLeg!==null?windowStats(prevT,thisT,plan.wps[i-1],wp):null;
+  if(leg&&plan.sourceData?.origin==='gps-auto'&&leg.altitudeReference?.options?.length>1){
+   const reference=FlightCVFRNetwork.chooseAltitude(leg.altitudeReference,samples?.altSampleCount>=3?samples.altMedian:null);
+   leg.alt=reference.feet;leg.altitudeReference=reference;
+   const saved=plan.sourceData.legs[i-1];saved.inboundAltitude=reference.feet;saved.altitudeReference=reference;
+  }
   const actualAt=thisT!==null?currentState(thisT):null;
   return {i,wp,event,outside,isStart,timedLeg,gapInLeg,actualLeg,plannedLeg:leg?.plannedMs??null,accum,plannedCum,deltaCum:accum!==null&&plannedCum!==null?accum-plannedCum:null,
-    deltaLeg:actualLeg!==null&&leg?.plannedMs!==null?actualLeg-leg.plannedMs:null,altTarget:leg?.alt??null,
+    deltaLeg:actualLeg!==null&&leg?.plannedMs!==null?actualLeg-leg.plannedMs:null,altTarget:leg?.alt??null,altitudeInferred:leg?.altitudeReference?.status==='inferred',
     speed:leg?.speed??null,dist:leg?.dist??null,actualAlt:actualAt&&Number.isFinite(actualAt.alt)?actualAt.alt*FT:null,samples,merged};
  });
  plan.deviationMode=publishedMode()?'published':'planned';
@@ -407,6 +419,13 @@ function addPlan(content,name){
  plans.push(p);activePlan=plans.length-1;
  recompute();
 }
+function replaceAutoPlans(entries){
+ const parsed=entries.map(entry=>navPlanFromJSON(entry.raw,entry.name));
+ if(!parsed.length||parsed.length>12)throw Error('אפשר לטעון עד 12 תוכניות לאותה הקלטה.');
+ // Validate the complete replacement before touching existing navigation data.
+ pendingTimeEdit=null;plans.splice(0,plans.length,...parsed);activePlan=0;demoPlansLoaded=false;
+ recompute();
+}
 function renderAll(){
  const select=$nav('navPlanSelect'),prev=select.value;
  select.replaceChildren();
@@ -421,7 +440,7 @@ function renderAll(){
  $nav('openNavDetails').disabled=!plans.length;
  $nav('exportNavPdf').disabled=!plans.length;
  const p=plans[activePlan];
- if(!p){$nav('navSummary').innerHTML='';$nav('navNow').textContent='טען קובץ תוכנית ניווט בפורמט JSON של NavAid.';$nav('navDrawerBody').innerHTML='';return;}
+ if(!p){$nav('navSummary').innerHTML='';$nav('navNow').textContent='חשב הצעת נתיב מה־GPS או טען תוכנית ניווט.';$nav('navDrawerBody').innerHTML='';$nav('navMessage').textContent='ללא תוכנית ניווט. אפשר לחשב הצעת נתיב מההקלטה או להוסיף תוכנית קיימת.';return;}
  const total=p.plannedValid?p.plannedTotal:null;
  const actual=Number.isFinite(p.start)&&Number.isFinite(p.end)&&p.end>=p.start?p.end-p.start:null;
  const skipped=p.events.filter((e,i)=>i>p.startIdx&&i<p.endIdx&&e.t===null).length;
@@ -429,6 +448,8 @@ function renderAll(){
  const cells=[['מתוכנן',fmtDuration(total)],['בפועל',fmtDuration(actual)],['הפרש',total!==null&&actual!==null?signedTime(actual-total):'—'],['נקודות לבדיקה',String(unknown+skipped)]];
  $nav('navSummary').innerHTML=cells.map(c=>`<div class="navMetric"><span>${c[0]}</span><b dir="ltr">${c[1]}</b></div>`).join('');
  const alerts=[];
+ if(p.sourceData.origin==='gps-auto')alerts.push('תוכנית שנבנתה מה־GPS לפי רצף הנקודות שאישרת.');
+ if(p.sourceData.continuity?.missingBefore||p.sourceData.continuity?.missingAfter)alerts.push('מקטע חלקי לצד הפסקת GPS ארוכה. לא ידוע אם התרחש מעבר ניווט או נחיתה בזמן החסר.');
  if(p.startIdx>p.endIdx)alerts.push('התוכנית כוללת רק שדות תעופה בקצותיה, ללא נקודת ניווט למדידה.');
  if(!hasRealTimes)alerts.push('אין חותמות זמן אמיתיות בהקלטה; תחקור הזמנים אינו תקף.');
  if(!Number.isFinite(p.start)||!Number.isFinite(p.end))alerts.push('לא זוהה גבול ניווט מלא. אפשר להגדיר אותו ידנית.');
@@ -541,8 +562,8 @@ function renderDrawer(){
     ${r.merged?`<p class="navMerged">קטע משולב מ־${htmlesc(r.merged.from)}: ${fmtDuration(r.merged.actual)} בפועל מול ${fmtDuration(r.merged.planned)} בתכנון (${r.merged.planned!==null?signedTime(r.merged.actual-r.merged.planned):'—'})</p>`:''}
     <div class="navDetailGrid">
      <div><span>דקירה</span><b>${dist}</b></div><div><span>לג מתוכנן</span><b>${fmt(r.dist)} NM</b></div>
-     <div><span>XTE ממוצע / מרבי · ${alt?.xteSource==='published'?'תוואי GIS':publishedMode()?'קו ישר (ללא נתיב GIS)':'קו NavAid'}</span><b>${alt?fmtDeviation(alt.xteAvg)+' / '+fmtDeviation(alt.xteMax):'—'}</b></div>
-     <div><span>גובה לג מתוכנן</span><b>${r.altTarget??'—'} ft</b></div>
+     <div><span>XTE ממוצע / מרבי · ${alt?.xteSource==='published'?'תוואי GIS':publishedMode()?'קו ישר (ללא נתיב GIS)':'קו ישר מתוכנן'}</span><b>${alt?fmtDeviation(alt.xteAvg)+' / '+fmtDeviation(alt.xteMax):'—'}</b></div>
+     <div><span>גובה לג ${r.altitudeInferred?'משוער לפי הביצוע':'מתוכנן'}</span><b>${r.altTarget??'—'} ft</b></div>
      <div><span>${window.replayAltitudeLabel||'גובה GPS'} חציוני</span><b>${alt?.altMedian!==null&&alt?Math.round(alt.altMedian):'—'} ft</b></div>
      <div><span>${window.replayAltitudeLabel||'גובה GPS'} במעבר</span><b>${r.actualAlt!==null?Math.round(r.actualAlt):'—'} ft</b></div>
     </div>
@@ -553,7 +574,7 @@ function renderDrawer(){
    </div></details>`;
  }
  html+='</div>';
- html+='<p class="navNote">זמן התכנון מחושב ממרחק ומהמהירות שהוגדרה בקובץ (ללא תיקון רוח/TAS). שדה המראה ונחיתה מזוהים לפי טבלת נקודות ARP, ללא מיפוי גבולות CTR. ערכי הגובה מוצגים לפי מקור ההקלטה: GPS בקובצי GPX/JSON ו־PALT בקובצי MyFlightbook CSV. תוויות המעבר הן זיהוי אלגוריתמי, לא ציון לטייס.</p>';
+ html+='<p class="navNote">זמן התכנון מחושב מהמרחק המתוכנן ומהמהירות שהוגדרה בתוכנית (ללא תיקון רוח/TAS). שדה המראה ונחיתה מזוהים לפי טבלת נקודות ARP, ללא מיפוי גבולות CTR. ערכי הגובה מוצגים לפי מקור ההקלטה: GPS בקובצי GPX/JSON ו־PALT בקובצי MyFlightbook CSV. תוויות המעבר הן זיהוי אלגוריתמי, לא ציון לטייס.</p>';
  $nav('navDrawerBody').innerHTML=html;
 }
 
@@ -577,7 +598,7 @@ function updateLiveStrip(data){
  put('navDeviationSource',published?
   (data.noRoute?'אין נתיב CVFR מפורסם · סטייה מהקו הישר ללא הדגשת חריגה':
    'תוואי CVFR · מרחק מקו המרכז (±1 ק״מ לייחוס תחקור)'):
-  'קו ישר לפי NavAid');
+  'קו ישר בין נקודות התוכנית');
  $nav('navLiveDelta').className=data.delta===null||!Number.isFinite(data.delta)?'':data.delta>0?'navLate':data.delta<0?'navEarly':'navOnTime';
 }
 function planIndexForTime(t){
@@ -601,7 +622,7 @@ function updateCurrent(){
  const box=$nav('navNow'),p=plans[activePlan];
  if(!p){
   box.textContent='אין תוכניות ניווט טעונות.';
-  updateLiveStrip({leg:'אין תוכניות ניווט',note:'טען קובץ NavAid כדי לתחקר לגים'});
+  updateLiveStrip({leg:'אין תוכניות ניווט',note:'חשב נתיב מה־GPS או הוסף תוכנית כדי לתחקר לגים'});
   return;
  }
  const t=at;
@@ -738,6 +759,7 @@ function navDrawOverlay(){
 function setError(message){$nav('navMessage').textContent=message;}
 function navApplyFlight(data){
  pendingTimeEdit=null;
+ autoNavProposal=null;$nav('autoNavRoute').value='';$nav('autoNavStatus').textContent='';updateAutoNavContinuity();
  // Sample plans must not contaminate analysis of an imported GPS recording.
  if(demoPlansLoaded && data && data.title!=='הדגמת ניווט · LLHA–AFULA–GILAM'){
   plans.splice(0,plans.length);activePlan=0;demoPlansLoaded=false;
@@ -796,6 +818,54 @@ $nav('navPlanFiles').addEventListener('change',async e=>{
  for(const file of files){try{if(file.size>3*1024*1024)throw Error('קובץ גדול מדי');addPlan(JSON.parse(await file.text()),file.name);count++}catch(err){errors.push(file.name+': '+err.message)}}
  e.target.value='';if(errors.length)setError('שגיאות: '+errors.join(' · '));else if(count)setError('נוספו '+count+' תוכניות. '+(hasRealTimes?'הסדר נקבע לפי ההקלטה, ללא תלות בסדר הקבצים.':'הסדר יחושב לאחר טעינת הקלטה עם שעות GPS.'));
 });
+function updateAutoNavContinuity(){
+ const gaps=FlightAutoNav.discontinuities(TRACK),notice=$nav('autoNavGapNotice');
+ notice.hidden=!gaps.length;
+ notice.textContent=gaps.length?'אי־המשכיות בהקלטה: '+gaps.map(g=>{
+  const seconds=Math.round(g.duration/1000),clock=t=>new Date(t).toISOString().slice(11,19);
+  return Math.floor(seconds/60)+' דקות ו־'+seconds%60+' שניות ('+clock(g.before)+'–'+clock(g.after)+' UTC)';
+ }).join(' · ')+'. ייתכן שבזמן החסר היו נקודות נוספות, נחיתה או ניווט אחר. ההצעה תופרד למקטעים חלקיים לפני ואחרי הפער; יש לבדוק ולהשלים את התכנון ידנית.':'';
+}
+let autoNavProposal=null;
+function autoNavReady(){
+ if(!activeFlightSource||activeFlightSource.title==='הדגמת ניווט · LLHA–AFULA–GILAM')throw Error('יש לטעון הקלטת GPS משלך תחילה.');
+ if(!FlightCVFRNetwork.routes.length)throw Error('שכבת GIS עדיין לא נטענה. נסה שוב לאחר הטעינה.');
+}
+$nav('autoNavSuggest').onclick=()=>{
+ const status=$nav('autoNavStatus');
+ try{
+  autoNavReady();
+  const result=FlightAutoNav.suggest(TRACK,POINTS,FlightCVFRNetwork);
+  autoNavProposal=result;
+  $nav('autoNavRoute').value=result.routes.map(r=>r.codes.join(' ')).join('\n');
+  status.textContent='זוהו '+result.routes.length+(result.discontinuities.length?' מקטעים להצעה, כולל מקטעים חלקיים לצד GPS חסר. אין זו קביעה על מספר הניווטים שבוצעו.':' ניווטים.')+' כל שורה היא מקטע נפרד; אפשר לערוך את הנקודות והחלוקה.'+
+   (result.airports.some(a=>a.kind==='approach')?' זוהתה גישה ללא עצירה ודאית — יש לבדוק את הפיצול.':'')+
+   (result.disconnected?' '+result.disconnected+' קטעים ללא חיבור GIS ישיר; יחושבו בקו ישר.':'')+
+   (result.gaps?' קיימות הפסקות GPS; לא הושלמו נקודות ביניהן.':'')+
+   (result.ambiguous?' יש נקודות סמוכות בזמן שהזיהוי שלהן אינו חד־משמעי.':'');
+ }catch(e){status.textContent=e.message;}
+};
+$nav('autoNavCreate').onclick=()=>{
+ const status=$nav('autoNavStatus');
+ try{
+  autoNavReady();
+  const rows=$nav('autoNavRoute').value.trim().toUpperCase().split(/\n+/).filter(s=>s.trim());
+  if(!rows.length)throw Error('יש להזין רצף נקודות לכל ניווט, בשורה נפרדת.');
+  const entries=rows.map((line,i)=>{
+   const codes=line.trim().split(/[\s,;→>–—-]+/).filter(Boolean);
+   const raw=FlightAutoNav.build(codes,POINTS,FlightCVFRNetwork,$nav('autoNavSpeed').value);
+   const proposal=autoNavProposal?.routes.length===rows.length?autoNavProposal.routes[i]:null;
+   if(proposal&&codes[0]===proposal.codes[0]&&codes.at(-1)===proposal.codes.at(-1)){
+    raw.autoWindow={start:proposal.start,end:proposal.end};
+    if(proposal.missingBefore||proposal.missingAfter)raw.continuity={missingBefore:proposal.missingBefore,missingAfter:proposal.missingAfter};
+   }
+   return {raw,name:'ניווט מה־GPS · '+codes[0]+'–'+codes.at(-1)};
+  });
+  replaceAutoPlans(entries);
+  const direct=entries.reduce((n,e)=>n+e.raw.legs.slice(isListedAerodrome(e.raw.waypoints[0])?1:0,isListedAerodrome(e.raw.waypoints.at(-1))?e.raw.legs.length-1:e.raw.legs.length).filter(l=>l.distanceSource==='direct').length,0);
+  status.textContent='התוכניות הקיימות הוחלפו ב־'+entries.length+' תוכניות לתחקור. '+(direct?direct+' קטעים ללא נתיב GIS מחושבים בקו ישר. ':'')+'אפשר לתקן זמני מעבר בתחקור הלגים ולשמור או לייצא את התוכניות עם התחקיר.';
+ }catch(e){status.textContent=e.message;}
+};
 $nav('removeNavPlan').onclick=()=>{if(!plans.length)return;plans.splice(activePlan,1);activePlan=Math.max(0,Math.min(activePlan,plans.length-1));recompute()};
 $nav('showPlannedRoute').onchange=()=>{queueDraw();window.workspaceNotifyChange?.();};
 function setDrawerOpen(open){

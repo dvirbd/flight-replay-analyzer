@@ -359,3 +359,12 @@ hr{border:0;height:1px;background:var(--border);margin:12px 0}.notice{border:1px
  .navDeviationMetric{padding:2px 4px}
  .navDeviationMetric b{font-size:10px}
 }
+
+.autoNav{margin:10px 0;padding:10px;border:1px solid var(--line,#34465a);border-radius:10px}
+.autoNav summary{cursor:pointer;font-weight:600}
+.autoNav label{display:block;margin:10px 0 4px}
+.autoNav textarea,.autoNav input{box-sizing:border-box;width:100%;max-width:100%;font:inherit}
+.autoNav textarea{resize:vertical;color:inherit;background:transparent;border:1px solid #52657a;border-radius:6px;padding:8px}
+.autoNav #autoNavStatus{margin-top:8px}
+
+.autoNavGapNotice{margin:10px 0;padding:10px;border:1px solid #d6a147;border-radius:8px;color:#ffda90;background:#493a212b;white-space:normal}

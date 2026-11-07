@@ -21,6 +21,8 @@
    const all=paths.flat(),lats=all.map(p=>p.lat),lons=all.map(p=>p.lon);
    return {id:i,a:raw.a.trim().toUpperCase(),b:raw.b.trim().toUpperCase(),
     military:Boolean(raw.military),byRequest:Boolean(raw.byRequest),lengthNm:raw.lengthNm,
+    altitudes:raw.altitudes&&typeof raw.altitudes==='object'?{...raw.altitudes}:null,
+    altitudeNote:typeof raw.altitudeNote==='string'?raw.altitudeNote:'',
     paths,bounds:{south:Math.min(...lats),north:Math.max(...lats),west:Math.min(...lons),east:Math.max(...lons)}};
   });
   routes=parsed;return routes;
@@ -28,6 +30,35 @@
  function findByEndpoints(a,b){
   const aa=String(a||'').trim().toUpperCase(),bb=String(b||'').trim().toUpperCase();
   return routes.find(r=>(r.a===aa&&r.b===bb)||(r.a===bb&&r.b===aa))||null;
+ }
+ function altitudeForLeg(a,b){
+  const route=findByEndpoints(a.name,b.name),fields=route?.altitudes;
+  const unknown={feet:null,status:'missing',direction:null,value:null,note:route?.altitudeNote||''};
+  if(!fields)return unknown;
+  if(/לא\s*מעודכנ/.test(route.altitudeNote))return {...unknown,status:'outdated'};
+  const populated=v=>v!=null&&!['','X','<NULL>'].includes(String(v).trim().toUpperCase());
+  const axes=[];
+  if(populated(fields.N_A)||populated(fields.S_A))axes.push(b.lat>a.lat?'N_A':b.lat<a.lat?'S_A':null);
+  const alon=a.lng??a.lon,blon=b.lng??b.lon;
+  if(populated(fields.W_Alt)||populated(fields.E_Alt))axes.push(blon>alon?'E_Alt':blon<alon?'W_Alt':null);
+  if(axes.length!==1||!axes[0])return {...unknown,status:'ambiguous'};
+  const direction=axes[0],value=String(fields[direction]??'').trim();
+  if(!populated(value))return {...unknown,direction,value};
+  if(!/^\d+(?:\.\d+)?$/.test(value)){
+   const options=/^\d+(?:\.\d+)?(?:\s*[/,]\s*\d+(?:\.\d+)?)+$/.test(value)?[...new Set(value.split(/[/,]/).map(Number))].filter(n=>n>0&&n<=60000).sort((a,b)=>a-b):[];
+   return {...unknown,direction,value,status:'ambiguous',options};
+  }
+  const feet=Number(value);
+  if(!(feet>0&&feet<=60000))return {...unknown,direction,value};
+  return {feet,direction,value,status:'reference',note:route.altitudeNote||''};
+ }
+ function chooseAltitude(reference,observedFeet){
+  if(!reference||!['ambiguous','inferred'].includes(reference.status)||!Array.isArray(reference.options)||reference.options.length<2)return reference;
+  const unresolved={...reference,feet:null,status:'ambiguous',observedFeet:null};
+  if(!Number.isFinite(observedFeet))return unresolved;
+  const ranked=reference.options.filter(n=>Number.isFinite(n)&&n>0&&n<=60000).map(feet=>({feet,error:Math.abs(feet-observedFeet)})).sort((a,b)=>a.error-b.error);
+  if(ranked.length<2||Math.abs(ranked[0].error-ranked[1].error)<1)return unresolved;
+  return {...reference,feet:ranked[0].feet,status:'inferred',observedFeet};
  }
  function distanceToRoute(point,route){
   if(!route)return null;
@@ -60,7 +91,7 @@
    medianNm:values[Math.floor((values.length-1)*.5)],
    p95Nm:values[Math.floor((values.length-1)*.95)],maxNm:values.at(-1)};
  }
- const api={install,findByEndpoints,distanceToRoute,nearestOnRoutes,matchedLegs,summarize,
+ const api={install,findByEndpoints,altitudeForLeg,chooseAltitude,distanceToRoute,nearestOnRoutes,matchedLegs,summarize,
   get routes(){return routes;},reset(){routes=[]}};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  root.FlightCVFRNetwork=api;
