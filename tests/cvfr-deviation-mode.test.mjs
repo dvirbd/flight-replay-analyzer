@@ -55,4 +55,6 @@ test('missing GIS route preserves straight-line deviation and altitude but no re
  assert.match(nav,/altMedian:alt\.length/);
  assert.match(nav,/noRoute:publishedMode\(\)&&!matchingCvfrRoutes/);
  assert.match(report,/window\.replayDeviationMethod/);
+ assert.match(report,/r\.samples\?\.xteSource==='planned'/);
+ assert.match(report,/אין תוואי GIS תואם/);
 });

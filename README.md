@@ -9,8 +9,6 @@ A **browser-only** aviation GPS replay and navigation-debrief application for Na
 - **Bundled CVFR GIS by default:** the site ships with all 275 published centerlines from the supplied CVFR2026 dataset. Vector overlay, comparison marker and GIS-based XTE are enabled by default; three independent checkboxes in Settings toggle them. When a planned NavAid leg lacks a published centerline, straight-line XTE is still shown **without** red 1 km corridor warnings. Disable GIS XTE to restore the legacy method without altering GPS or passage times.
 - **Dual-unit XTE strip:** current, mean and maximum leg deviation in km and NM. The 1 km reference highlight applies only to matched GIS segments and is informational, not regulatory; unmatched or user-defined legs retain ordinary straight-line metrics.
 
-- **Experimental published-CVFR vector routes:** import a locally converted CVFR2026 vector reference JSON, draw genuine route centerlines (independent of the existing CVFR raster map), and compare recorded positions with the matching current NavAid leg. Both switches default **off**; **חזור לתחקור הרגיל** instantly restores existing map and leg calculations. The reference remains local to the browser and is never uploaded.
-
 - **Precise fit-to-route:** the fit button uses the full projected GPS track bounds and the actual canvas viewport, with slight mobile-safe margins around the aircraft and map controls, and without the former arbitrary 1px geographic minimum.
 
 - **Stationary aircraft icon:** deterministic course display based on sustained movement, avoiding random turning during GPS position jitter at holding points, taxi stops and parking.
