@@ -76,7 +76,7 @@ test('switching the calculation source changes current, average and max in the r
  const now=['navDeviationNow','navDeviationAverage','navDeviationMax'].map(h.get);
  assert.deepEqual(now,['0.00 ק״מ\n0.00 NM','0.00 ק״מ\n0.00 NM','0.00 ק״מ\n0.00 NM']);
  assert.notDeepEqual(old,now);
- assert.match(h.get('navDeviationSource'),/CVFR מפורסם/);
+ assert.match(h.get('navDeviationSource'),/תוואי CVFR/);
  h.state.mode='planned';h.updateCurrent();
  assert.deepEqual(['navDeviationNow','navDeviationAverage','navDeviationMax'].map(h.get),old);
 });

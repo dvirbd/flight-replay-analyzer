@@ -26,7 +26,7 @@ test('published centerline summary includes exact sample mean and max in NM',()=
 });
 test('GIS settings are minimal opt-out checkboxes with a shared built-in dataset',()=>{
  const settings=html.indexOf('id="settingsPanel"');
- const cvfr=html.indexOf('class="publishedCvfrPanel settingsCvfrSection"');
+ const cvfr=html.indexOf('class="settingsCvfrSection"');
  const end=html.indexOf('id="loadDemo"');
  assert.ok(settings>=0&&cvfr>settings&&cvfr<end);
  assert.match(html,/<input id="deviationMethod" type="checkbox" checked>/);
