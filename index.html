@@ -39,6 +39,7 @@
     <div class="row" style="margin-top:10px"><select id="navPlanSelect" aria-label="בחירת תוכנית ניווט"><option value="0">בחר תוכנית</option></select><button id="removeNavPlan" type="button" title="הסר את התוכנית הנבחרת">✕</button></div>
     <div id="navSummary" class="navSummary"></div>
     <div id="navNow" class="muted small" aria-live="polite"></div>
+    <div id="publishedCvfrStatus" class="muted small" role="status" aria-live="polite">טוען את שכבת נתיבי GIS המובנית…</div>
     <div class="row" style="margin-top:10px"><button class="primary" id="openNavDetails" type="button">פתח תחקור לגים לצד המפה ↗</button></div>
     <div class="row" style="margin-top:8px"><button id="exportNavPdf" type="button" title="יוצר דוח לשמירה כ־PDF דרך חלון ההדפסה">↧ ייצוא PDF · כל הניווטים</button></div>
     <div id="reportMessage" class="muted small" aria-live="polite"></div>
@@ -104,21 +105,11 @@
      <button id="settingsToggle" type="button" aria-expanded="false" aria-controls="settingsPanel">⚙ הגדרות</button>
      <div class="menuPanel" id="settingsPanel" hidden>
        <h3>הגדרות תצוגה</h3>
-  <section class="publishedCvfrPanel settingsCvfrSection" aria-label="השוואת נתיבי CVFR ניסיונית">
-    <h3>נתיבי CVFR מפורסמים · ניסיוני</h3>
-    <div class="row"><button id="publishedCvfrLoad" type="button">טען שכבת נתיבים (JSON)</button><button id="publishedCvfrReset" type="button">חזור לתחקור הרגיל</button></div>
-    <input type="file" id="publishedCvfrFile" accept=".json,application/json" hidden>
-    <label class="check"><input id="showPublishedCvfr" type="checkbox" disabled> הצג נתיבי CVFR וקטוריים על המפה</label>
-    <label class="check"><input id="comparePublishedCvfr" type="checkbox" disabled> הצג קו השוואה GPS–CVFR ומדדי הניסוי</label>
-    <label class="field"><span>שיטת חישוב סטייה (XTE) בתחקור הרגיל</span>
-      <select id="deviationMethod" disabled>
-        <option value="planned" selected>קו ישר בין נקודות NavAid (המקורי)</option>
-        <option value="published">תוואי CVFR המפורסם (ניסיוני)</option>
-      </select>
-    </label>
-    <div class="muted small">התצוגה וחישוב הסטייה נפרדים. אם אין תוואי תואם, יוצג ״—״ ולא ייבחר נתיב אחר.</div>
-    <div id="publishedCvfrStatus" class="muted small" role="status" aria-live="polite">השכבה אינה טעונה. טען את קובץ הנתיבים המומר.</div>
-    <div class="muted small">קילומטר מכל צד של קו המרכז מוצג כטווח ייחוס בלבד, בהתאם להגדרה שהזנת. לא קביעה על חריגה. תצוגת ייחוס בלבד · קווי נתיב אינם תחליף ל־AIP/NOTAM מעודכנים. השוואה אינה קביעה על חריגה מנהלים.</div>
+  <section class="settingsCvfrSection" aria-label="הגדרות נתיבי CVFR">
+    <h3>נתיבי CVFR · GIS</h3>
+    <label class="check"><input id="deviationMethod" type="checkbox" checked> חשב סטייה לפי נתיבי GIS</label>
+    <label class="check"><input id="showPublishedCvfr" type="checkbox" checked> הצג נתיבי CVFR וקטוריים</label>
+    <label class="check"><input id="comparePublishedCvfr" type="checkbox" checked> הצג קו השוואה למטוס</label>
   </section>
 
        <label class="field"><span>איכות התרשים התעופתי</span><select id="chartQuality">

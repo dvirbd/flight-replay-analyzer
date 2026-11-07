@@ -11,6 +11,7 @@ const siteFiles = [
   'assets/stable-heading.js',
   'assets/map-fit.js',
   'assets/cvfr-network.js',
+  'assets/cvfr2026-routes.json',
   'assets/myflightbook-csv.js',
   'assets/import-router.js',
   'assets/app.js',

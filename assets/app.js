@@ -1,4 +1,4 @@
-// Flight Replay Analyzer v1.8.1
+// Flight Replay Analyzer v1.8.3
 // Browser-only file processing. Map imagery is loaded from the selected external providers.
 // The bundled starter route is synthetic. Do not add private flight logs to the repository.
 
@@ -405,10 +405,10 @@ function draw(){
  else if(baseErr>=3&&chartErr>=3){ls.className='notice error';ls.textContent='ספקי האריחים לא נגישים כעת. הנתיב ונקודות הדיווח נשארים במיקומם המדויק על רשת הקואורדינטות; אפשר לבחור רקע אחר בתפריט.';}
  else{ls.className='notice';ls.textContent='טוען אריחים מהספקים. אין צורך בספריית מפות חיצונית או CDN להפעלת הנגן.';}
 }
-// Opt-in comparison with published CVFR vector centerlines. The reference is
-// imported as a local-only JSON; existing track/nav calculations are untouched.
-const CVFR_REF_KEY='flightDebrief.cvfrRoutes.v1';
-let publishedStatsCache=null;
+// Bundled CVFR centerlines shared by all users. The vector layer,
+// comparison marker and lateral deviation calculations are independent.
+const GIS_REF_URL='assets/cvfr2026-routes.json';
+let publishedStatsCache=null,userImportedCvfrReference=false;
 function publishedStatus(message){$('publishedCvfrStatus').textContent=message;}
 function publishedReady(){
  const ready=FlightCVFRNetwork.routes.length>0;
@@ -417,54 +417,24 @@ function publishedReady(){
  $('deviationMethod').disabled=!ready;
  return ready;
 }
-function resetPublished(){
- $('showPublishedCvfr').checked=false;
- $('comparePublishedCvfr').checked=false;
- $('deviationMethod').value='planned';
- publishedStatsCache=null;
- window.navRecalculateDeviationMetrics?.();
- window.workspaceNotifyChange?.();
- publishedStatus(publishedReady()?
-  FlightCVFRNetwork.routes.length+' קטעי CVFR מוכנים · התחקור הרגיל פעיל.':
-  'שכבת הנתיבים אינה טעונה. טען את קובץ CVFR המומר.');
- queueDraw();
-}
 function updatePublishedComparison(pos){
- if(!$('comparePublishedCvfr').checked)return null;
- if(!publishedReady()){publishedStatus('יש לטעון שכבת CVFR לפני השוואה.');return null;}
+ if(!$('comparePublishedCvfr').checked||!FlightCVFRNetwork.routes.length)return null;
  const context=window.navPublishedContextAtTime?.(at);
- if(!context){publishedStatus('אין לג NavAid מזוהה עם מיקום GPS תקין ברגע זה.');return null;}
+ if(!context)return null;
  const pairs=FlightCVFRNetwork.matchedLegs(context.legs);
- const missing=pairs.filter(p=>!p.route);
- if(missing.length){
-  publishedStatus('אין תוואי CVFR תואם לכל הלג '+context.label+
-   ' · חסר: '+missing.map(p=>p.a+'–'+p.b).join(', ')+
-   '. ההשוואה לא מתבצעת כדי לא לבחור נתיב סמוך בטעות.');
-  return null;
- }
+ if(pairs.some(p=>!p.route))return null;
  const routes=pairs.map(p=>p.route);
  const distance=FlightCVFRNetwork.nearestOnRoutes(pos,routes);
- if(!distance){publishedStatus('אין נתוני גאומטריה להשוואת הלג.');return null;}
- const key=[flightTitle,t0,t1,TRACK.length,context.fromTime,context.toTime,
-  ...routes.map(r=>r.id)].join('|');
- if(!publishedStatsCache||publishedStatsCache.key!==key){
+ if(!distance)return null;
+ const key=[flightTitle,t0,t1,TRACK.length,context.fromTime,context.toTime,...routes.map(r=>r.id)].join('|');
+ if(!publishedStatsCache||publishedStatsCache.key!==key)
   publishedStatsCache={key,stats:FlightCVFRNetwork.summarize(TRACK,routes,context.fromTime,context.toTime)};
- }
- const stats=publishedStatsCache.stats;
- const fmtNm=v=>v.toFixed(2)+' NM ('+(v*1.852).toFixed(2)+' ק״מ)';
- publishedStatus(context.label+' · מרחק נוכחי מתוואי CVFR: '+fmtNm(distance.nm)+
-  (stats?' · ממוצע: '+fmtNm(stats.meanNm)+' · מרבי: '+fmtNm(stats.maxNm)+
-   ' · אחוזון 95: '+fmtNm(stats.p95Nm)+' ('+stats.sampleCount+' דגימות)':'')+
-  (context.approximate?' · הלג זוהה לפי מיקום בלבד':'')+
-  ' · נתון תחקור בלבד, לא קביעה על חריגה.');
  return {routes,nearest:distance};
 }
 function drawPublishedNetwork(comparison){
  if(!$('showPublishedCvfr').checked||!FlightCVFRNetwork.routes.length)return;
- const routes=FlightCVFRNetwork.routes;
- ctx.save();
- ctx.lineJoin='round';ctx.lineCap='round';
- for(const r of routes){
+ ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
+ for(const r of FlightCVFRNetwork.routes){
   const a=project(r.bounds.north,r.bounds.west),b=project(r.bounds.south,r.bounds.east);
   if(Math.max(a.x,b.x)<-18||Math.min(a.x,b.x)>dispW+18||
      Math.max(a.y,b.y)<-18||Math.min(a.y,b.y)>dispH+18)continue;
@@ -472,8 +442,7 @@ function drawPublishedNetwork(comparison){
   ctx.globalAlpha=selected?.95:.49;
   ctx.lineWidth=selected?3.8:1.6;
   ctx.strokeStyle=selected?'#ffe59c':r.military?'#bca5fa':'#5ee9db';
-  ctx.setLineDash(r.byRequest?[5,5]:[]);
-  ctx.beginPath();
+  ctx.setLineDash(r.byRequest?[5,5]:[]);ctx.beginPath();
   for(const part of r.paths)part.forEach((p,i)=>{
    const pt=project(p.lat,p.lon);
    if(i===0)ctx.moveTo(pt.x,pt.y);else ctx.lineTo(pt.x,pt.y);
@@ -485,70 +454,45 @@ function drawPublishedNetwork(comparison){
 function drawPublishedMarker(pos,comparison){
  if(!comparison?.nearest?.near)return;
  const a=project(pos.lat,pos.lon),b=project(comparison.nearest.near.lat,comparison.nearest.near.lon);
- ctx.save();
- ctx.lineWidth=1.5;ctx.strokeStyle='#ffdb86';ctx.setLineDash([4,4]);
+ ctx.save();ctx.lineWidth=1.5;ctx.strokeStyle='#ffdb86';ctx.setLineDash([4,4]);
  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
  ctx.setLineDash([]);ctx.beginPath();ctx.arc(b.x,b.y,4,0,Math.PI*2);
  ctx.fillStyle='#ffdb86';ctx.fill();ctx.restore();
 }
-$('publishedCvfrLoad').onclick=()=>$('publishedCvfrFile').click();
-function installPublishedReference(content,data){
- if(content.length>1024*1024)throw Error('קובץ שכבת CVFR גדול מדי (מקסימום 1MB).');
- FlightCVFRNetwork.install(data||JSON.parse(content));
+function refreshCvfrReference(){
  publishedStatsCache=null;publishedReady();
- let stored=true;
- try{localStorage.setItem(CVFR_REF_KEY,content);}catch{stored=false;}
- $('showPublishedCvfr').checked=true;
- $('comparePublishedCvfr').checked=false;
- window.navRecalculateDeviationMetrics?.();
- window.workspaceNotifyChange?.();
- publishedStatus('נטענו '+FlightCVFRNetwork.routes.length+' קטעי CVFR. השכבה מוצגת בנפרד ממפת הרקע.'+
-  (stored?'':' שמירה מקומית לא זמינה; יהיה צורך לטעון שוב אחרי רענון.'));
- queueDraw();
+ const count=FlightCVFRNetwork.routes.length;
+ publishedStatus(count?'GIS CVFR2026 · '+count+' נתיבים טעונים · להשוואת תחקור בלבד':
+  'שכבת נתיבי GIS אינה זמינה; החישוב הרגיל נשאר פעיל.');
+ window.navRecalculateDeviationMetrics?.();queueDraw();
 }
-$('publishedCvfrFile').addEventListener('change',async e=>{
- const file=e.target.files?.[0];if(!file)return;
+function installPublishedReference(content,data){
+ if(content.length>1024*1024)throw Error('קובץ GIS גדול מדי (מקסימום 1MB).');
+ FlightCVFRNetwork.install(data||JSON.parse(content));
+ userImportedCvfrReference=true;
+ refreshCvfrReference();window.workspaceNotifyChange?.();
+}
+async function loadBundledCVFR(){
  try{
-  if(file.size>1024*1024)throw Error('קובץ שכבת CVFR גדול מדי (מקסימום 1MB).');
-  installPublishedReference(await file.text());
- }catch(err){publishedStatus('שגיאה בטעינת שכבת CVFR: '+(err?.message||String(err)));}
- finally{e.target.value='';}
-});
-$('showPublishedCvfr').addEventListener('change',()=>{
- if(!$('showPublishedCvfr').checked)$('comparePublishedCvfr').checked=false;
- if(!$('comparePublishedCvfr').checked)publishedStatus($('showPublishedCvfr').checked?
-  'נתיבי CVFR מוצגים · להערכת סטייה יש להפעיל השוואה ללג NavAid.':
-  'התחקור הרגיל פעיל. שכבת CVFR הניסיונית מוסתרת.');
- publishedStatsCache=null;queueDraw();
- window.workspaceNotifyChange?.();
-});
-$('comparePublishedCvfr').addEventListener('change',()=>{
- if($('comparePublishedCvfr').checked)$('showPublishedCvfr').checked=true;
- else publishedStatus('נתיבי CVFR מוצגים ללא השוואת סטייה.');
- publishedStatsCache=null;queueDraw();
- window.workspaceNotifyChange?.();
-});
-$('deviationMethod').addEventListener('change',()=>{
- if($('deviationMethod').value==='published'&&!publishedReady())
-  $('deviationMethod').value='planned';
- publishedStatsCache=null;
- window.navRecalculateDeviationMetrics?.();
- window.workspaceNotifyChange?.();
- queueDraw();
-});
-window.replayDeviationMethod=()=>$('deviationMethod').value;
-$('publishedCvfrReset').addEventListener('click',resetPublished);
-// Reference data is local and not included in exported personal flight bundles.
-try{
- const saved=localStorage.getItem(CVFR_REF_KEY);
- if(saved&&saved.length<1024*1024){
-  FlightCVFRNetwork.install(JSON.parse(saved));
-  publishedReady();
-  publishedStatus(FlightCVFRNetwork.routes.length+' קטעי CVFR מוכנים · הניסוי כבוי כברירת מחדל.');
+  const response=await fetch(GIS_REF_URL,{cache:'force-cache'});
+  if(!response.ok)throw Error('HTTP '+response.status);
+  const data=await response.json();
+  if(userImportedCvfrReference)return;
+  FlightCVFRNetwork.install(data);refreshCvfrReference();
+ }catch(err){
+  if(userImportedCvfrReference)return;
+  publishedStatus('טעינת GIS נכשלה; הסטיות יחושבו לפי קו NavAid. '+(err?.message||''));
+  publishedReady();window.navRecalculateDeviationMetrics?.();queueDraw();
  }
-}catch{
- publishedStatus('לא ניתן לטעון את שכבת CVFR המקומית. ניתן לייבא מחדש.');
 }
+for(const id of ['showPublishedCvfr','comparePublishedCvfr','deviationMethod'])
+ $(id).addEventListener('change',()=>{
+  publishedStatsCache=null;
+  if(id==='deviationMethod')window.navRecalculateDeviationMetrics?.();
+  window.workspaceNotifyChange?.();queueDraw();
+ });
+window.replayDeviationMethod=()=>($('deviationMethod').checked&&FlightCVFRNetwork.routes.length>0)?'published':'planned';
+void loadBundledCVFR();
 
 function fitTrack(){let south=90,north=-90,west=180,east=-180;for(const p of TRACK){south=Math.min(south,p.lat);north=Math.max(north,p.lat);west=Math.min(west,p.lon);east=Math.max(east,p.lon);}fitBounds(south,west,north,east);}
 function fitBounds(south,west,north,east){
@@ -979,8 +923,9 @@ window.replayRestoreSavedFlight=flight=>{if(!flight||!Array.isArray(flight.point
 window.replayGetDisplaySettings=()=>({basemap:sel.value,chart:chartSel.value,chartQuality:$('chartQuality').value,
  chartOpacity:$('chartOpacity').value,showPoints:$('showPoints').checked,showNames:$('showNames').checked,
  showWholeTrack:$('showWholeTrack').checked,showGpsGaps:$('showGpsGaps').checked,showPlannedRoute:$('showPlannedRoute').checked,
+ gisSettingsVersion:2,
  showPublishedCvfr:$('showPublishedCvfr').checked,comparePublishedCvfr:$('comparePublishedCvfr').checked,
- deviationMethod:$('deviationMethod').value,
+ deviationMethod:$('deviationMethod').checked?'published':'planned',
  follow:$('follow').checked,speed:$('speed').value,zoom,center:{...center},at});
 window.replayRestoreDisplaySettings=s=>{
  if(!s||typeof s!=='object')return;
@@ -993,14 +938,14 @@ window.replayRestoreDisplaySettings=s=>{
  if(Number.isFinite(Number(s.chartOpacity))){const v=clamp(Number(s.chartOpacity),0,100);opacity=v/100;$('chartOpacity').value=v;$('opacityValue').textContent=v+'%';}
  for(const id of ['showPoints','showNames','showWholeTrack','showGpsGaps','showPlannedRoute','follow'])if(typeof s[id]==='boolean')$(id).checked=s[id];
  follow=$('follow').checked;
- if(publishedReady()){
+ // Old saved sessions used false-by-default values. v2 opts into new defaults.
+ if(s.gisSettingsVersion===2){
   if(typeof s.showPublishedCvfr==='boolean')$('showPublishedCvfr').checked=s.showPublishedCvfr;
   if(typeof s.comparePublishedCvfr==='boolean')$('comparePublishedCvfr').checked=s.comparePublishedCvfr;
-  if(s.deviationMethod==='published'||s.deviationMethod==='planned')$('deviationMethod').value=s.deviationMethod;
- }else{
-  $('showPublishedCvfr').checked=false;$('comparePublishedCvfr').checked=false;
-  $('deviationMethod').value='planned';
+  if(s.deviationMethod==='published'||s.deviationMethod==='planned')
+   $('deviationMethod').checked=s.deviationMethod==='published';
  }
+
  window.navRecalculateDeviationMetrics?.();
  if(['1','5','10','30','60','120'].includes(String(s.speed))){speed=Number(s.speed);$('speed').value=String(s.speed);}
  if(Number.isFinite(Number(s.zoom)))zoom=clamp(Number(s.zoom),3,19);
