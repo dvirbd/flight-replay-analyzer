@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.8.3 — Bundled CVFR GIS with safe XTE fallback (2026-11-07)
+
+- Ship the 275 official-reference centerlines from the user-provided CVFR2026 GIS file with every Cloudflare deployment. The public site loads the data once, with no user-provided JSON required.
+- Enable vector routes, map comparison and GIS XTE by default; replace the source dropdown with a checkbox and remove verbose, duplicated settings text.
+- For planned legs with no corresponding published route, report current, average and maximum XTE to the straight planned line, with an explicit source label and no red 1 km corridor warning.
+- Preserve simple independent opt-out settings. Migrate pre-v1.8.3 implicit off defaults, without changing GPS recordings or waypoint passage times.
+- Display GIS provenance and loading errors in the navigation panel instead of the settings menu.
+
+
 ## v1.8.2 — Live XTE coordinate and source consistency (2026-11-06)
 
 - Fix live current-XTE not showing because the replay state uses `lon`, whereas the original distance function used `lng`; accept both without mutating recorded positions.

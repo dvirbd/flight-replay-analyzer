@@ -291,7 +291,9 @@ function matchingCvfrRoutes(plan,from,to){
 function deviationAtPosition(pos,plan,from,to){
  if(!publishedMode())return legErrorNM(pos,plan.wps[from],plan.wps[to]);
  const routes=matchingCvfrRoutes(plan,from,to);
- if(!routes)return null;
+ // No published centerline exists for this planned leg. Continue providing
+ // its straight NavAid XTE, but never treat it as a CVFR corridor violation.
+ if(!routes)return legErrorNM(pos,plan.wps[from],plan.wps[to]);
  const result=FlightCVFRNetwork.nearestOnRoutes({lat:pos.lat,lon:pos.lng??pos.lon},routes);
  return result?.nm??null;
 }
@@ -321,8 +323,8 @@ function windowStats(from,to,a,b,waypoints=null){
  const states=[head,...TRACK.filter(p=>p.t>from&&p.t<to&&!p.segmentStart).map(p=>({lat:p.lat,lng:p.lon,alt:p.alt,t:p.t})),tail];
  for(const p of states){
   if(Number.isFinite(p.alt))alt.push(p.alt*FT);
-  const distance=published?
-   (hasMatchedRoute?FlightCVFRNetwork.nearestOnRoutes({lat:p.lat,lon:p.lng??p.lon},routes)?.nm:null):
+  const distance=published&&hasMatchedRoute?
+   FlightCVFRNetwork.nearestOnRoutes({lat:p.lat,lon:p.lng??p.lon},routes)?.nm:
    legErrorNM(p,a,b);
   if(Number.isFinite(distance))distances.push(distance);
  }
@@ -330,6 +332,7 @@ function windowStats(from,to,a,b,waypoints=null){
  alt.sort((x,y)=>x-y);
  return {xteAvg:distances.length?distances.reduce((a,b)=>a+b,0)/distances.length:null,
   xteMax:distances.length?Math.max(...distances):null,
+  xteSource:published&&hasMatchedRoute?'published':'planned',
   altMedian:alt.length?alt[Math.floor(alt.length/2)]:null,
   altMin:alt.length?alt[0]:null,altMax:alt.length?alt.at(-1):null};
 }
@@ -538,7 +541,7 @@ function renderDrawer(){
     ${r.merged?`<p class="navMerged">קטע משולב מ־${htmlesc(r.merged.from)}: ${fmtDuration(r.merged.actual)} בפועל מול ${fmtDuration(r.merged.planned)} בתכנון (${r.merged.planned!==null?signedTime(r.merged.actual-r.merged.planned):'—'})</p>`:''}
     <div class="navDetailGrid">
      <div><span>דקירה</span><b>${dist}</b></div><div><span>לג מתוכנן</span><b>${fmt(r.dist)} NM</b></div>
-     <div><span>XTE ממוצע / מרבי · ${publishedMode()?'CVFR מפורסם':'קו NavAid'}</span><b>${alt?fmtDeviation(alt.xteAvg)+' / '+fmtDeviation(alt.xteMax):'—'}</b></div>
+     <div><span>XTE ממוצע / מרבי · ${alt?.xteSource==='published'?'תוואי GIS':publishedMode()?'קו ישר (ללא נתיב GIS)':'קו NavAid'}</span><b>${alt?fmtDeviation(alt.xteAvg)+' / '+fmtDeviation(alt.xteMax):'—'}</b></div>
      <div><span>גובה לג מתוכנן</span><b>${r.altTarget??'—'} ft</b></div>
      <div><span>${window.replayAltitudeLabel||'גובה GPS'} חציוני</span><b>${alt?.altMedian!==null&&alt?Math.round(alt.altMedian):'—'} ft</b></div>
      <div><span>${window.replayAltitudeLabel||'גובה GPS'} במעבר</span><b>${r.actualAlt!==null?Math.round(r.actualAlt):'—'} ft</b></div>
@@ -569,12 +572,12 @@ function updateLiveStrip(data){
  put('navDeviationAverage',fmtDeviationCompact(data.stats?.xteAvg));
  put('navDeviationMax',fmtDeviationCompact(data.stats?.xteMax));
  const published=publishedMode();
- const exceeds=published&&Number.isFinite(data.deviation)&&data.deviation*1.852>1;
+ const exceeds=published&&!data.noRoute&&Number.isFinite(data.deviation)&&data.deviation*1.852>1;
  $nav('navDeviationNow').className=exceeds?'navDeviationOver':'';
  put('navDeviationSource',published?
-  (data.noRoute?'CVFR מפורסם · אין תוואי תואם ללג':
-   'CVFR מפורסם · ייחוס ±1 ק״מ מהמרכז (לבדיקה בלבד)'):
-  'קו ישר לפי NavAid · תחקור מקורי');
+  (data.noRoute?'אין נתיב CVFR מפורסם · סטייה מהקו הישר ללא הדגשת חריגה':
+   'תוואי CVFR · מרחק מקו המרכז (±1 ק״מ לייחוס תחקור)'):
+  'קו ישר לפי NavAid');
  $nav('navLiveDelta').className=data.delta===null||!Number.isFinite(data.delta)?'':data.delta>0?'navLate':data.delta<0?'navEarly':'navOnTime';
 }
 function planIndexForTime(t){
