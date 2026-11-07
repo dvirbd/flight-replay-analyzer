@@ -69,7 +69,7 @@ let dragging=false,dragPos=null,startCenter=null,moved=false;
 const mapPointers=new Map();
 let pinch=null,tapSuppressed=false;
 const stats={};const cache=new Map(); const MAX_CACHE=900;
-let base='esriTopo',chart='CVFR',opacity=.8,chartAutoOff=false;
+let base='esriTopo',chart='CVFR',opacity=.8;
 const loadedCount={};const failedCount={};let baselineFallback=false;
 const els={...{}};
 function merc(lat,lon,z=0){const bounded=Math.max(-85.05112878,Math.min(85.05112878,lat)); const s=Math.sin(bounded*DEG);const r=256*Math.pow(2,z);return {x:(lon+180)/360*r,y:(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*r};}
@@ -586,7 +586,7 @@ function drawProfile(){
 function togglePlay(){playing=!playing;$('play').textContent=playing?'⏸ השהה':'▶ נגן';}
 function setTime(t){at=Math.max(t0,Math.min(t1,t));if(follow){let p=currentState(at);center={lat:p.lat,lon:p.lon};}if(typeof window.navOnReplayTimeChange==='function')window.navOnReplayTimeChange(at);queueDraw();drawProfile();}
 function loop(ts){if(!lastFrame)lastFrame=ts;const delta=Math.min(120,ts-lastFrame);lastFrame=ts;if(playing){setTime(replayAxis.axisToRaw(replayAxis.rawToAxis(at)+delta*speed));if(at>=t1){playing=false;$('play').textContent='▶ נגן';}}requestAnimationFrame(loop);}
-const sel=$('basemap'),chartSel=$('chart');sel.addEventListener('change',()=>{base=sel.value;baselineFallback=false;queueDraw();window.workspaceNotifyChange?.();});chartSel.addEventListener('change',()=>{chartAutoOff=false;chart=chartSel.value;queueDraw();window.workspaceNotifyChange?.();});$('chartOpacity').addEventListener('input',e=>{opacity=Number(e.target.value)/100;$('opacityValue').textContent=e.target.value+'%';queueDraw();window.workspaceNotifyChange?.();});
+const sel=$('basemap'),chartSel=$('chart');sel.addEventListener('change',()=>{base=sel.value;baselineFallback=false;queueDraw();window.workspaceNotifyChange?.();});chartSel.addEventListener('change',()=>{chart=chartSel.value;queueDraw();window.workspaceNotifyChange?.();});$('chartOpacity').addEventListener('input',e=>{opacity=Number(e.target.value)/100;$('opacityValue').textContent=e.target.value+'%';queueDraw();window.workspaceNotifyChange?.();});
 $('chartQuality').addEventListener('change',()=>{queueDraw();window.workspaceNotifyChange?.();});
 function setMenu(name,open){
  const panel=$(name+'Panel'),btn=$(name+'Toggle');
@@ -842,8 +842,6 @@ function applyFlight(data,displayName){
  ALT_MIN=hasAltitudes?alts.reduce((a,b)=>Math.min(a,b),Infinity):0;ALT_MAX=hasAltitudes?alts.reduce((a,b)=>Math.max(a,b),-Infinity):1;ALT_RANGE=Math.max(1,ALT_MAX-ALT_MIN);
  flightTitle=data.title;at=t0;playing=false;lastFrame=0;
  const intersectsIsrael=TRACK.some(p=>p.lat>=28.3&&p.lat<=34.3&&p.lon>=33.75&&p.lon<=36.56);
- if(!intersectsIsrael&&chart!=='none') {chart='none';chartAutoOff=true;chartSel.value='none';}
- else if(intersectsIsrael&&chartAutoOff){chart='CVFR';chartAutoOff=false;chartSel.value='CVFR';}
 
  $('play').textContent='▶ נגן';$('timeline').value='0';
  $('pointCount').textContent=TRACK.length.toLocaleString('he-IL')+' נקודות GPS';
@@ -853,7 +851,7 @@ function applyFlight(data,displayName){
  let info=TRACK.length.toLocaleString('he-IL')+' נקודות · '+(data.format||'קובץ')+' · '+durFormat(duration);if(replayAxis.cuts.length)info+=' · ניגון נטו '+durFormat(replayAxis.total)+' (הפסקות מקוצרות)';
  if(data.synthetic)info+=' · אין זמנים — הניגון מדומה';
  if(!hasAltitudes)info+=' · ללא גבהים';
- if(!intersectsIsrael)info+=' · מחוץ לישראל: ללא שכבת CVFR';
+ if(!intersectsIsrael)info+=' · מחוץ לכיסוי מפת CVFR בישראל';
  $('fileInfo').textContent=info;
  $('minAlt').textContent=hasAltitudes?Math.round(ALT_MIN*3.28084).toLocaleString('en-US')+' ft':'—';
  $('midAlt').textContent=hasAltitudes?Math.round(((ALT_MIN+ALT_MAX)/2)*3.28084).toLocaleString('en-US')+' ft':'—';
@@ -880,7 +878,7 @@ async function importFiles(files){
   if(batch.bundle){
    if(typeof window.workspaceImportBundle!=='function')throw Error('ספריית התחקירים עדיין אינה מוכנה.');
    await window.workspaceImportBundle(batch.bundle.data);
-   $('importSummary').textContent='נטענה חבילת תחקיר: GPS, תוכניות, הגדרות ותיקונים.';
+   $('importSummary').textContent='נטענה חבילת תחקיר: GPS, תוכניות ותיקוני ניווט.';
    return;
   }
   const gps=batch.gps;
@@ -933,7 +931,7 @@ window.replayRestoreDisplaySettings=s=>{
  const validChart=['CVFR','NAV','LOW','HELI','none'];
  const validQuality=['ultra','balanced','native'];
  if(validBase.includes(s.basemap)){base=sel.value=s.basemap;baselineFallback=false;}
- if(validChart.includes(s.chart)){chart=chartSel.value=s.chart;chartAutoOff=(chart==='none');}
+ if(validChart.includes(s.chart)){chart=chartSel.value=s.chart;}
  if(validQuality.includes(s.chartQuality))$('chartQuality').value=s.chartQuality;
  if(Number.isFinite(Number(s.chartOpacity))){const v=clamp(Number(s.chartOpacity),0,100);opacity=v/100;$('chartOpacity').value=v;$('opacityValue').textContent=v+'%';}
  for(const id of ['showPoints','showNames','showWholeTrack','showGpsGaps','showPlannedRoute','follow'])if(typeof s[id]==='boolean')$(id).checked=s[id];

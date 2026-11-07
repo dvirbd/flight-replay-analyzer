@@ -16,7 +16,7 @@ A **browser-only** aviation GPS replay and navigation-debrief application for Na
 
 - Direct MyFlightbook raw CSV import by drag/drop or file selection alongside existing GPX, GPS JSON, NavAid plans and saved bundles. Converts `DATE + TZOFFSET` to UTC and `PALT` feet to internal meters, retaining `HERROR`, source speed and comments in the local workspace. CSV altitude is labeled PALT.
 
-- Smart browser-local drag/drop: identify NavAid JSON, GPS GPX/JSON and exported `.debrief.json` workspaces by file content; one GPS + several plans can be selected in any order, while complete bundles restore GPS, plans, settings and manual passage corrections.
+- Smart browser-local drag/drop: identify NavAid JSON, GPS GPX/JSON and exported `.debrief.json` workspaces by file content; one GPS + several plans can be selected in any order, while complete bundles restore GPS, plans and manual passage corrections.
 
 - **Gap-aware live navigation:** a missing GPS interval is not a measured leg; the player displays an unknown interval and can recover a plausible planned leg from the actual GPS position after reception returns. Ambiguous returns stay unresolved. Manual waypoint corrections still take precedence.
 
@@ -37,9 +37,9 @@ A **browser-only** aviation GPS replay and navigation-debrief application for Na
 
 ## Local flight library, autosave and portable bundles
 
-The **"התחקירים שלי"** panel stores complete debrief workspaces locally, using **IndexedDB** (flight GPS points, all NavAid route plans, manual waypoint fixes, and last-viewed time and map settings). Each named entry is independent. Click **שמור בספרייה** to create/update a named workspace, **שמור כחדש** to create another copy, or choose a workspace and press **פתח** to restore it. Named workspaces are snapshots; future edits update the **last-opened** automatic recovery slot, while the named copy changes only when you press Save again.
+The **"התחקירים שלי"** panel stores complete debrief workspaces locally, using **IndexedDB** (flight GPS points, all NavAid route plans, and manual waypoint fixes). Each named entry is independent. Click **שמור בספרייה** to create/update a named workspace, **שמור כחדש** to create another copy, or choose a workspace and press **פתח** to restore it. Named workspaces are snapshots; future edits update the **last-opened** automatic recovery slot, while the named copy changes only when you press Save again.
 
-The **last-opened workspace** is automatically restored when the application is reopened in the *same browser profile at the same web origin* (for example `https://debrief.dvirbd.com`). Display preferences are also mirrored to `localStorage`. The **ייצוא חבילה** button downloads a single `.debrief.json` with the GPS recording, navigation plans, overrides and display settings; **טעינת חבילה** can import it on another device/browser. This bundle is **not the PDF report**; it contains editable source data and exact positions.
+The **last-opened workspace** is automatically restored when the application is reopened in the *same browser profile at the same web origin* (for example `https://debrief.dvirbd.com`). Display preferences are stored separately in `localStorage` for this browser and are never restored from a debrief bundle, including older bundles. The **ייצוא חבילה** button downloads a single `.debrief.json` with the GPS recording, navigation plans, and overrides; **טעינת חבילה** can import it on another device/browser. This bundle is **not the PDF report**; it contains editable source data and exact positions.
 
 **Privacy and backup:** nothing is uploaded to Cloudflare, GitHub or an analytics provider by the local library. Browser data may be cleared, evicted, or unavailable in Private/Incognito mode; changing browser, profile, origin or device does **not** transfer the library automatically. Export JSON backups for important flights. The bundle contains personal location history; handle it as sensitive data. Cloudflare Access restricts site access but does not encrypt local files you explicitly export.
 

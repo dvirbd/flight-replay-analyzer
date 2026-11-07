@@ -41,7 +41,7 @@ function capture(){
  const flight=window.replayGetSavedFlight?.(),plans=window.navGetSavedPlans?.();
  if(!flight||!Array.isArray(flight.points)||!plans)throw Error('עדיין לא נטען מסלול GPS שאפשר לשמור.');
  return {schema:'flight-debrief-bundle',version:1,flight,plans,label:cleanName($('workspaceName').value)||suggestedName(),
-  settings:window.replayGetDisplaySettings?.()||{},savedAt:new Date().toISOString()};
+  savedAt:new Date().toISOString()};
 }
 function preferenceSnapshot(){
  const s=window.replayGetDisplaySettings?.();if(!s)return;
@@ -88,10 +88,9 @@ async function restore(data){
  if(!data||data.schema!=='flight-debrief-bundle'||data.version!==1||!data.flight||!data.plans)throw Error('פורמט חבילת תחקיר אינו נתמך.');
  suspend=true;
  try{
+  // Display preferences belong to this browser, including for legacy bundles.
   window.replayRestoreSavedFlight(data.flight);
   window.navRestoreSavedPlans(data.plans);
-  window.replayRestoreDisplaySettings(data.settings);
-  preferenceSnapshot();
  }finally{suspend=false;}
 }
 async function openSaved(){
@@ -166,7 +165,7 @@ async function boot(){
  try{
   const prefs=savedPreferences();if(prefs)window.replayRestoreDisplaySettings(prefs);
   const last=await get(LIVE_ID);
-  if(last?.data){await restore(last.data);activeId=last.savedId||null;status('שוחזר התחקיר האחרון עם תוכניות הניווט וההגדרות.');}
+  if(last?.data){await restore(last.data);activeId=last.savedId||null;status('שוחזר התחקיר האחרון עם תוכניות הניווט. הגדרות התצוגה נשמרות בנפרד במכשיר זה.');}
   else status('אין תחקיר שמור קודם. המערכת מוכנה לשמירה מקומית.');
   updateName(last?.data?.label||suggestedName());
   ready=true;
